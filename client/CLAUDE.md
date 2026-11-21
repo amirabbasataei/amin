@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+"Kif" (کیف) / "Amin" (امین): a **frontend-only demo** of a Persian (RTL, `lang="fa"`) multi-asset wallet. It has no backend, no tests, and no linter. All data is simulated in the browser. It is meant to sit next to sibling projects: "Qatreh/Kariman" (charity, port 3000) and "Amian" (crowdfunding); `PRODUCT_SITES` in `src/lib/seed.ts` points to them.
+
+The parent folder (`amin/`) holds this `client/` app and an empty `backend/` placeholder. Nothing is wired between them, and `WalletApi` in `store.tsx` is where a backend would plug in. Imports use the `@/*` alias for `src/*`.
+
+This Next.js (16.x) and React (19.x) differ from older versions. Read the relevant guide in `node_modules/next/dist/docs/` before writing Next-specific code. The app uses the App Router and Tailwind v4 (CSS-first config in `globals.css`, no `tailwind.config`).
+
+## Commands
+
+```
+npm run dev         # next dev -p 3100  (start-dev.bat does this on Windows and opens the browser)
+npm run build       # next build
+npm run start       # next start -p 3100
+npm run typecheck   # tsc --noEmit  — the only static check available
+```
+
+There is no test runner or linter, so there is no single-test command. Use `npm run typecheck` to verify changes. `next.config.ts` pins `turbopack.root` to this folder so the sibling Qatreh project's lockfile isn't picked up.
+
+## Language and copy
+
+All user-facing strings are Persian, written in informal spoken tone. The `persian-copy-review` skill exists for reviewing copy. Always render numbers through `src/lib/format.ts` (`fa`, `rial`, `faDigits`, `date`, ...) so digits are Persian. Use logical Tailwind properties (`start`/`end`, `ms`/`me`, `inset-inline-*`) rather than left/right, since the layout is RTL.
+
+## Architecture
+
+**Single state container: `src/lib/store.tsx`.** `WalletProvider` (mounted in `app/layout.tsx`, wrapped around `Shell`) holds one `WalletState` (`lib/types.ts`) and exposes the `WalletApi` interface via `useWallet()`. This file is the core of the app:
+
+- State is persisted to `localStorage` under `kif-demo-state`. On load, a stored state is used only if its `version` equals `seedState().version` in `seed.ts`. **Bump that version whenever the shape or seed of `WalletState` changes**, or stale browsers will keep the old state.
+- State is read through `ref.current` (not the React state) inside mutators, and every change goes through `commit()`, which updates the ref, React state and localStorage.
+- Money-moving operations (`topup`, `withdraw`, `move`, `convert`, `goldBuy`, `invest`, `give`, `payQr`, `sendGift`, ...) go through the internal `post(key, build)`. It is idempotent: a repeated idempotency key (`newKey()`) returns the previous `Tx` instead of re-applying. `build` returns the new `holdings`, a `Tx` draft, optional `used` (daily-limit consumption), `notice` and `extra` state patches.
+- Balances are `Holding`s: one row per `(pocketId, assetId, state[, unlockAt])`, with `state` in `free | blocked | locked | pending | pledged | claimable`. Use the `credit`/`debit` helpers, which merge and prune rows. Don't mutate holdings directly.
+- `WalletApi` is meant as the seam for a real backend: the README says to replace these methods with API calls.
+
+**Rules engine: `check(state, input)` in `store.tsx`.** Pages call it before enabling or confirming any operation. It returns `{ ok: true }` or a `Block` with `title`/`where`/`what`/`next` (a fixed three-part message format: where is my money, what happened, what to do) and an optional action link. Blocks come from migration stage, demo scenarios, frozen holdings, locked pockets, KYC level, daily limits, asset rules and funds. Put new restrictions here rather than in pages. Pages render a block with `<Blocker>`.
+
+**Domain config: `src/lib/seed.ts`.** Assets (`ASSETS`, with per-asset `rules`: transferable, withdrawable, lock days, minimum KYC, fee %), KYC `LIMITS`, fees, projects, plans, merchants and the initial `seedState()`. All prices, fees and limits are placeholders. Assets with `countsInTotal: false` (charity/waqf) are excluded from the wallet total.
+
+**Product model.** Four `ProductId`s (`kif`, `amian`, `qatreh`, `gold`). Pockets (`system` | `goal` | `org`) group holdings. `Pocket.chainAddresses` is reserved for future blockchain mapping, and asset IDs are intentionally network-independent.
+
+**Demo scenarios.** `DemoPanel` (opened from the account menu) toggles `state.scenario` flags (gateway ok/pending/fail, bounced withdraw, frozen funds, product outages), the KYC level, and the `MigrationStage` that simulates the move of accounts from the old Amian system. `isReadOnly(migration)` blocks all operations unless the stage is `done`. These exist so every exceptional state can be shown without a backend.
+
+**UI layer.**
+- `src/app/` is a flat set of client-component pages (`/home`, `/topup`, `/withdraw`, `/move`, `/convert`, `/gold`, `/crypto`, `/pay`, `/scan`, `/gift`, `/give`, `/auto`, `/verify`, `/migration`, `/admin`, `/org`, ...), plus dynamic routes `assets/[id]`, `assets/[id]/trade`, `pockets/[id]`, `pockets/[id]/move`, `activity/[id]`.
+- `components/Shell.tsx` is the auth and navigation gate. `/` (landing) renders bare, `/login` bare, and everything else requires `state.signedIn` (otherwise it redirects to `/`). It also shows a splash until `ready` (localStorage hydrated), and provides the top bar and mobile bottom tabs. `app/template.tsx` adds the page-enter animation.
+- `components/ui.tsx` holds the shared primitives (`Page`, `PageHead`, `Sheet`, `Field`, `AmountInput`, `SourcePicker`, `Invoice`, `Receipt`, `Blocker`, `Banner`, `Pill`, `TxRow`, `StateBar`, ...).
+- A typical operation page (see `app/withdraw/page.tsx`) follows this flow: `const key = useMemo(newKey, [])` → form → `check(...)` → `<Invoice>` review → `w.op(key, ...)` → `<Receipt>`/`<Blocker>` from the `Result`.
+- `lib/passkey.ts` wraps WebAuthn locally, with no server verification.
+- Theme tokens (lapis/firoozeh/ink/etc.) live in `@theme` in `globals.css`. Balance states are distinguished by texture as well as colour (`.st-*` classes).
+- Font: `@fontsource-variable/estedad`.
