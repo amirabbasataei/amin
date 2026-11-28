@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 The parent folder (`amin/`) holds this `client/` app and an empty `backend/` placeholder. Nothing is wired between them, and `WalletApi` in `store.tsx` is where a backend would plug in. Imports use the `@/*` alias for `src/*`.
 
 This Next.js (16.x) and React (19.x) differ from older versions. Read the relevant guide in `node_modules/next/dist/docs/` before writing Next-specific code. The app uses the App Router and Tailwind v4 (CSS-first config in `globals.css`, no `tailwind.config`).
-
+ 
 ## Commands
 
 ```
