@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 "Kif" (کیف) / "Amin" (امین): a **frontend-only demo** of a Persian (RTL, `lang="fa"`) multi-asset wallet. It has no backend, no tests, and no linter. All data is simulated in the browser. It is meant to sit next to sibling projects: "Qatreh/Kariman" (charity, port 3000) and "Amian" (crowdfunding); `PRODUCT_SITES` in `src/lib/seed.ts` points to them.
 
-The parent folder (`amin/`) holds this `client/` app and an empty `backend/` placeholder. Nothing is wired between them, and `WalletApi` in `store.tsx` is where a backend would plug in. The planned backend is NestJS (Fastify, Postgres, double-entry ledger, integer money amounts), exposed through an OpenAPI contract; see `../FRONTEND_AUDIT_PLAN.md` for the decisions and the list of client logic that must move server-side. Imports use the `@/*` alias for `src/*`.
+The parent folder (`amin/`) holds this `client/` app and the `backend/` API. Nothing is wired between them yet, and `WalletApi` in `store.tsx` is where a backend would plug in. The planned backend is NestJS (Fastify, Postgres, double-entry ledger, integer money amounts), exposed through an OpenAPI contract; see `../FRONTEND_AUDIT_PLAN.md` for the decisions and the list of client logic that must move server-side. Imports use the `@/*` alias for `src/*`.
 
 This Next.js (16.x) and React (19.x) differ from older versions. Read the relevant guide in `node_modules/next/dist/docs/` before writing Next-specific code. The app uses the App Router and Tailwind v4 (CSS-first config in `globals.css`, no `tailwind.config`).
  
