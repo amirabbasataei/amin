@@ -1,0 +1,808 @@
+# Amin (Kif) Development Plan
+
+> **How to use this file.** The plan is split into phases, and each phase fits in one Claude Code session.
+> At the start of a session, read this file, the root `CLAUDE.md`, the `CLAUDE.md` of every package the phase touches, and
+> `FRONTEND_AUDIT_PLAN.md` (the detailed inventory of client logic, IDs `A1`–`A20`). Do **one** phase per session.
+> At the end, run the phase's verification, tick its row in the [tracker](#progress-tracker), add a line to the
+> [session log](#session-log), and open a PR from `phase/NN-slug` into `dev`.
+
+Written 2026-11-28, from the repository at commit `2fb222e`.
+
+---
+
+## Contents
+
+1. [Where we are](#1-where-we-are)
+2. [Decisions](#2-decisions)
+3. [Target architecture](#3-target-architecture)
+4. [Domain and data model](#4-domain-and-data-model)
+5. [Cross-cutting conventions](#5-cross-cutting-conventions)
+6. [Admin panel (پنل مدیریت) design](#6-admin-panel-design)
+7. [External integrations](#7-external-integrations)
+8. [Phases](#8-phases)
+9. [Risks](#9-risks)
+10. [Open questions](#10-open-questions)
+11. [Progress tracker](#progress-tracker) · [Session log](#session-log)
+
+---
+
+## 1. Where we are
+
+### What exists
+
+| Area | State |
+|---|---|
+| `client/` | Next.js 16.4 / React 19.3 / Tailwind v4 demo. Persian and RTL. About 4,000 lines. Everything is simulated in `lib/store.tsx` (382 lines), persisted to `localStorage`, and seeded from `lib/seed.ts`. It has no tests, lint or CI. It still contains `DemoPanel`, `/admin`, the "any OTP code accepted" behaviour, and the client-side rules engine `check()`. **None of the audit's phases (0–4) have started.** |
+| `backend/` | NestJS 11 on Fastify, with Postgres 17 running natively as the `postgresql-x64-17` service. Migration `0001_ledger.sql` holds an append-only double-entry ledger with a deferred balance trigger. `LedgerService.post()` provides idempotency (key plus request hash), ordered row locks and an overdraft guard, and is covered by unit and integration tests. Auth endpoints are 501 stubs. Also present: health, zod-validated env, helmet, cookie and rate-limit registration. |
+| Repo | GitHub remote `amirabbasataei/amin`, branch `dev`. No CI, no root README and no root `CLAUDE.md`. |
+| Machine | Windows Server 2019 with no Docker. **`node`/`npm` are not on PATH in the agent's shell.** Redis isn't installed, yet `REDIS_URL` is required by `env.ts`. |
+
+### Gaps in the current backend that later phases depend on
+
+These were found during the analysis. They aren't covered by `FRONTEND_AUDIT_PLAN.md`.
+
+1. **The ledger has no owner model.** `accounts.pocket_id` is free text, and there are no users, pockets or assets tables, so nothing ties an account to a person or an org.
+2. **There are no system or counterparty accounts.** That means no PSP clearing, bank settlement, fee revenue, FX/treasury, gold custody, fund custody, Amian escrow, Kariman payable or suspense accounts. Every customer operation needs them.
+3. **`post()` owns its own DB transaction.** A business operation, such as a withdrawal, has to write its own row, a ledger transaction and an outbox event *atomically*. The ledger needs a `postWithin(tx, input)` variant that joins the caller's transaction, with `post()` kept as a wrapper.
+4. **Ledger idempotency isn't HTTP idempotency.** The ledger key is per posting. The API needs a separate `Idempotency-Key` layer, scoped per user, that stores and replays the HTTP response. Ledger keys are then derived from it (`op:<id>:hold`, `op:<id>:settle`, ...).
+5. **Locked lots can't be modelled.** `UNIQUE (pocket_id, asset_id, state)` allows only one "locked" row per asset, but the client has holdings with different `unlockAt` dates. The fix is a nullable `lot_id` in the account identity (see §4).
+6. **No asset metadata exists in the database.** Decimals (rial 0, USD 2, gold 3, BTC 8, ETH 6 in the demo; check real ETH precision), rules and statuses are only in the client.
+7. **There is no domain-error mapping**, OpenAPI document, request IDs, structured logging, audit log or outbox.
+8. **There is no separate DB role.** The app should connect as a role without `UPDATE`/`DELETE` on ledger tables, in addition to the triggers.
+
+---
+
+## 2. Decisions
+
+The decisions in `FRONTEND_AUDIT_PLAN.md` still hold. The ones below were added on 2026-11-28.
+
+| # | Decision | Notes |
+|---|---|---|
+| D1 | **Admin panel = separate Next.js app in `admin/`.** It is Persian and RTL, with Next 16, Tailwind v4, the same tokens and the Estedad font. It shares code with `client/` through an npm workspace package (`packages/fa-kit`). | It is a separate origin (e.g. `admin.<domain>`), so customer and staff cookies never share a scope. |
+| D2 | **Admin API = same NestJS codebase, second listener.** `main.ts` boots two Fastify apps: public on `PORT` (4000) and admin on `ADMIN_PORT` (4001, bound to the internal network or VPN only). Admin controllers are registered only on the admin app. Each app gets its own OpenAPI document. | One deployable and one ledger. The admin surface is never reachable from the public listener, even by path mistakes. |
+| D3 | **Staff auth = Argon2id password + mandatory TOTP.** Staff accounts are created only by a super-admin, with recovery codes. Idle timeout is 15 min, absolute 8 h, and re-auth is required for sensitive actions. | Passkeys can be added later as a second factor. |
+| D4 | **Admin scope for v1: all four groups.** Support & users, finance & maker-checker, compliance, config & reports (including Amian migration ops). | |
+| D5 | **Redis-compatible store on Windows.** Install **Memurai** (Redis 7-compatible Windows service) and use it for sessions, rate limits and BullMQ queues, behind a `RedisModule`. | Check the Memurai licence for production: the Developer edition isn't for production. If production ends up on Linux, use Redis or Valkey there. Garnet is a fallback, but check BullMQ's Lua-script compatibility before choosing it. |
+| D6 | **Providers (target, behind adapters):** Kavenegar or another provider for SMS/OTP; a **Shaparak IPG** PSP for top-ups; **Finnotech / Jibit** for IBAN inquiry, Shahkar (mobile ↔ national ID), KYC and possibly payouts; **Charisma (کاریزما)** for the gold fund (fund-unit issuance and redemption). | Each provider gets an interface, an in-repo fake for dev and tests, and a real adapter. The real adapter is built in its feature phase once credentials exist. |
+| D7 | **Release scope = everything in the demo** before the first public release. Internally, the core rial wallet still lands first (Phases 15–17) so it can go to a staging pilot early. | |
+| D8 | **Amian legacy integration is real.** Contract details come later. Migration is a late phase behind an `AmianGateway` adapter. | |
+| D9 | **Monorepo with npm workspaces:** `client`, `admin`, `backend`, `packages/contracts`, `packages/fa-kit`. | Lockfiles merge into one root `package-lock.json`. |
+| D10 | **Contract-first, code-generated.** Backend zod schemas produce the OpenAPI 3.1 documents (`packages/contracts/openapi.public.json`, `openapi.admin.json`), which are committed. CI fails if they drift. Front-ends generate types with `openapi-typescript` and call through `openapi-fetch`. | One source of truth for types and validation. |
+| D11 | **Time.** Store `timestamptz` in UTC. Business days (daily limits, schedules, settlement cut-offs) are evaluated in `Asia/Tehran` through an injectable `Clock`. Dates are shown in the Jalali calendar via `Intl` `fa-IR-u-ca-persian`. | No client clock is ever used for business logic. |
+| D12 | **Admin copy tone is formal administrative Persian.** The customer app stays informal. | Assumption; change it if you disagree. |
+
+---
+
+## 3. Target architecture
+
+```
+amin/
+  package.json               npm workspaces root; shared scripts (typecheck/lint/test/build across all)
+  CLAUDE.md                  root rules: money rules, phase protocol, where things live
+  DEVELOPMENT_PLAN.md        this file
+  FRONTEND_AUDIT_PLAN.md     detailed client inventory (A1–A20, rule codes)
+  .github/workflows/ci.yml   Postgres + Redis service containers; per-workspace jobs
+  packages/
+    contracts/               generated openapi.*.json + generated TS types (public, admin)
+    fa-kit/                  Persian formatting (fa digits, rial, Jalali date), bidi helpers,
+                             theme tokens CSS, money display helpers (decimal-string, bigint), no React state
+  backend/
+    src/
+      main.ts                boots public app (4000) + admin app (4001)
+      platform/              errors (problem+json), idempotency, csrf, request-id, logging, clock, redis, queue, outbox
+      ledger/                (exists) + postWithin, reversal, statements
+      identity/              users, sessions, otp, passkeys, step-up
+      kyc/  banking/         KYC levels, Shahkar, IBAN, bank accounts
+      catalog/               assets, rules, fees, limits, feature flags (versioned config)
+      policy/                port of check(): allowedActions + error codes
+      wallet/                pockets, holdings view, transactions view
+      quotes/                price feeds, fee calc, quote issue/consume
+      operations/            topup, withdraw, transfer, convert, gold, funds, invest, donate, qr, gift, profits
+      automation/            schedules, round-up, split (BullMQ workers)
+      orgs/                  org accounts, members, roles, org approvals
+      notifications/  disputes/
+      migration/             Amian linking + staged migration
+      admin/                 staff auth, RBAC, maker-checker, support, finance, recon, compliance, config, reports
+      integrations/          sms/, psp/, finnotech/, jibit/, charisma/, amian/, kariman/  (interface + fake + real)
+    migrations/              forward-only SQL
+  client/                    customer app (port 3100)
+  admin/                     staff app (port 3200), Persian RTL
+```
+
+**Request path (customer).** Browser → `client` (Next) → `fetch` with `credentials: "include"` → public API (4000) → guards (session, CSRF, rate limit) → controller (zod) → service → `policy` → `ledger.postWithin` + outbox in one DB transaction → response. Workers (BullMQ) then process outbox events: notifications, PSP inquiries, payouts.
+
+**Request path (staff).** Browser → `admin` (Next) → admin API (4001, internal) → staff session + TOTP-verified guard → RBAC permission guard → audit interceptor (logs every request) → service. A sensitive write becomes an `approval_request` and is only executed by a different staff member who holds the checker permission.
+
+---
+
+## 4. Domain and data model
+
+These tables are introduced over several migrations. Names are proposals; the phase that adds each table finalizes it.
+
+**Identity:** `users` (id, phone_e164 unique, national_id_hash, national_id_enc, full_name, kyc_level, status active/suspended/closed, legacy_amian_id), `user_sessions` (Redis, with an audit row in Postgres), `otp_challenges` (hash of code, attempts, expires_at), `passkeys` (credential_id, public_key, counter, transports), `devices`.
+
+**KYC / banking:** `kyc_cases` (level requested, provider, provider_ref, status, result payload encrypted), `bank_accounts` (iban, bank_code, owner_name_from_inquiry, match_status, verified_at, deleted_at).
+
+**Catalog (versioned config):** `assets` (id, kind, product, decimals, status), `asset_rules` (transferable, withdrawable, convert_to[], lock_days, min_kyc, …, effective_from), `fee_schedules` (operation, asset, pct_bp, fixed_minor, min/max, effective_from), `kyc_limits` (level, per_tx, daily_tx, daily_withdraw, effective_from), `feature_flags` (product outages such as `amian.down`, which replace the demo scenarios). Rows are added, never edited in place, and every change goes through maker-checker.
+
+**Ownership and ledger:**
+- `owners` (id, kind `user|org|system`, ref_id).
+- `pockets` (id, owner_id, kind `system|goal|org`, product, name, color, icon, goal_minor, locked_until, chain_addresses).
+- `lots` (id, unlock_at, source_operation_id) for locked Amian/fund positions.
+- `accounts` gains `owner_id`, `pocket_id → pockets`, `lot_id` nullable, and `kind` (`customer|system`). The unique key becomes `(pocket_id, asset_id, state, lot_id)` using `NULLS NOT DISTINCT` (Postgres 15+).
+- System accounts, one per asset where relevant: `psp_clearing`, `bank_settlement`, `payout_in_flight`, `fee_revenue`, `fx_treasury`, `gold_custody`, `fund_custody:<fund>`, `amian_escrow`, `kariman_payable`, `gift_liability`, `suspense`, `migration_opening`.
+
+**Operations (business records; each links to ledger transactions):** `operations` (id, owner_id, type, status state machine, idempotency_key unique per owner, quote_id, request jsonb, result jsonb, created_at). Per-type detail tables: `topups` (psp, token, ref_num, verified_at), `withdrawals` (bank_account_id, payout_ref, rail, bounced_at), `conversions`, `gold_orders`, `fund_orders` (charisma_ref, nav, T+n), `investments`, `donations`, `qr_payments`, `gifts` (code_hash, expires_at, redeemed_by), `profit_distributions`.
+- `quotes` (id, owner_id, operation, params_hash, rate, fee_minor, receive_minor, expires_at, consumed_at). A quote is single-use and bound to the user and the exact parameters.
+- `http_idempotency` (owner_id, key, request_hash, status, response jsonb, expires_at).
+
+**Other tables:**
+- Automation: `schedules`, `schedule_runs` (occurrence key unique), `automation_settings` (round-up, split).
+- Social: `notifications`, `disputes`, `dispute_events`, `orgs`, `org_members`, `org_roles`, `org_approvals`.
+- Migration: `migration_cohorts`, `migration_accounts` (stage, scheduled_at, snapshot_before, snapshot_after, recon_status).
+- Admin: `staff_users`, `staff_roles`, `staff_role_permissions`, `staff_sessions`, `approval_requests`, `approval_decisions`, `compliance_alerts`, `freezes`, `recon_runs`, `recon_items`.
+- Audit: `audit_log`, append-only and **hash-chained** (`prev_hash`, `hash`). Actor (user/staff/system), action, target, before/after (PII-redacted), ip, user_agent, request_id. It has the same append-only triggers as the ledger.
+- `outbox` (id, topic, payload, created_at, published_at).
+
+**Balance states** stay as separate accounts: `free | blocked | locked | pending | pledged | claimable`. A hold is a ledger move from `free` to `blocked`. A freeze is a move from `free` to `blocked` with a `freeze_id` in the meta. Nothing is a flag on a balance.
+
+**Daily limits** are computed from `operations` within the Tehran calendar day (`SUM … WHERE created_at >= tehran_day_start`), guarded by a per-user advisory lock. They are never a counter that has to be reset.
+
+---
+
+## 5. Cross-cutting conventions
+
+- **Money:** `bigint` minor units. It travels as a decimal-string `amount` together with `assetId`, and front-ends use the asset's `decimals` from `GET /assets` to display it. There is no fee or rate math in any front-end. In `fa-kit`, `formatAmount(minor: string, decimals)` handles display and `parseAmountInput(text, decimals) → minor string` handles input, both done with string arithmetic.
+- **Errors:** RFC 9457 `application/problem+json` with `{type, title, status, code, params, requestId}`. There is one catalog, `platform/errors/codes.ts`, holding the audit's codes (`ACCOUNT_READ_ONLY`, `PRODUCT_UNAVAILABLE`, `FUNDS_FROZEN`, `POCKET_LOCKED`, `KYC_REQUIRED`, `BANK_UNVERIFIED`, `DAILY_LIMIT`, `ASSET_RULE`, `INSUFFICIENT_FUNDS`) plus `QUOTE_EXPIRED`, `QUOTE_MISMATCH`, `STEP_UP_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `RATE_LIMITED`, `OTP_INVALID`, `OTP_LOCKED`, `APPROVAL_SELF_FORBIDDEN`, and so on. Each front-end maps codes to Persian copy in a single file (`problem-messages.ts`). The client uses the three-part where/what/next format; the admin uses short formal messages.
+- **Idempotency:** every mutation requires an `Idempotency-Key` header (UUID v4). The same key and body replay the stored response; the same key with a different body returns `409 IDEMPOTENCY_KEY_REUSED`.
+- **Quotes:** `POST /quotes {operation, params}` returns `{quoteId, rows, expiresAt}`, and `POST /<op> {quoteId, …}` consumes it. Params are re-validated against `params_hash`.
+- **Sessions and CSRF:**
+  - The customer cookie is `__Host-kif_sid` and the staff cookie is `__Host-amin_admin_sid`. Both are HttpOnly, Secure, `SameSite=Strict`, and only an opaque ID that is looked up in Redis.
+  - CSRF uses `Origin`/`Sec-Fetch-Site` checks plus a required `X-CSRF-Token` header (synchronizer token from `GET /csrf`) on non-GET requests.
+- **Step-up:** sensitive endpoints return `401 STEP_UP_REQUIRED {methods}`. After an OTP or passkey re-verify, the session holds a short-lived `stepUp{purpose, until}`. It is required for withdrawals, bank-account and passkey changes, gifts above a threshold, and org withdrawals.
+- **Authorization:** customer resources are always filtered by `owner_id` from the session. There is no ID-only lookup, which prevents IDOR. Each resource carries `allowedActions[]` with reason codes, so the UI never re-derives rules.
+- **Logging:** pino JSON with a request ID. PII is redacted (phone, national ID, IBAN, names, amounts in auth logs). Every error log carries `requestId`.
+- **Audit:**
+  - Every state-changing customer request writes an `audit_log` row.
+  - Every admin request writes one too, including **reads of PII** ("reveal" actions).
+- **Outbox:** side effects (SMS, push, provider calls) are enqueued from the outbox after commit. They never run inside the money transaction.
+- **Dates:**
+  - Server: ISO UTC only.
+  - Display: `fa-kit/date.ts` (Jalali via `Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran' })`).
+  - Admin date pickers: `react-day-picker` with its Persian calendar.
+- **Bidi:** wrap IBANs, refs, phone numbers, codes and Latin tokens in `<bdi dir="ltr">` (a `Ltr` component in `fa-kit`). Use logical CSS properties only.
+- **Testing:**
+  - Backend: unit tests for pure rules, integration tests against `amin_test` (Postgres) and `fastify.inject` e2e for each endpoint, including auth, IDOR and idempotency cases.
+  - Front-ends: Vitest + Testing Library for units, Playwright with `page.route` fixtures for e2e, and axe.
+- **Verification commands (Windows):** run through `cmd /c "npm run <x> 2>&1"` and judge by the summary (see `backend/CLAUDE.md`).
+- **Git:**
+  - Branch naming: `phase/NN-slug` off `dev`, with one PR per phase.
+  - The PR description links back to this file's phase section.
+  - Never commit `.env`.
+
+---
+
+## 6. Admin panel design
+
+### 6.1 Principles
+
+- **Persian-first, RTL.** Set `<html lang="fa" dir="rtl">`. The sidebar sits on the start (right) side. Numbers use Persian digits via `fa-kit`, and identifiers are isolated LTR.
+- **Nothing is executed by one person** if it moves money, changes config, freezes funds or alters a staff role. It becomes a request that a second, differently-permissioned person approves. The server enforces this; the UI only reflects it.
+- **Least privilege and audited reads.** PII is masked by default (`۰۹۱۲•••۴۵۶۷`, `IR•• •••• … ۷۸۹۰۱`). "نمایش" (reveal) is a permissioned action that is logged with a reason.
+- **No direct ledger access.** Corrections are reversing or adjusting postings through suspense accounts, made by approved handlers.
+- **Environment banner.** The top bar shows `آزمایشی` (staging, amber) or `عملیاتی` (production, red) so staff always know where they are.
+- **Desktop-first** (≥1280 px tables) but usable at 1024 px. Keyboard navigable, with a visible focus outline and WCAG 2.2 AA contrast.
+
+### 6.2 Tech
+
+- **Framework:** Next.js 16 App Router, client components for data screens, React 19 and Tailwind v4. Theme tokens are imported from `packages/fa-kit/theme.css`, with a denser admin scale.
+- **Data:**
+  - TanStack Query + `openapi-fetch` (generated admin types).
+  - TanStack Table for server-paginated tables (cursor, sort and filter as URL search params, so views are shareable).
+- **Forms:** react-hook-form + zod, using schemas generated from the contract where possible.
+- **Charts:** a small dependency (e.g. Recharts) on KPI pages only.
+- **Security:**
+  - CSP with a nonce in `src/proxy.ts`, `frame-ancestors 'none'`, and `connect-src` limited to the admin API origin.
+  - Nothing is stored in `localStorage` except UI preferences (column widths, density).
+
+### 6.3 Roles and permissions (initial matrix)
+
+Permissions are strings like `users.read`, `users.pii.reveal`, `tx.read`, `disputes.manage`, `adjustments.request`, `adjustments.approve`, `freeze.request`, `freeze.approve`, `config.request`, `config.approve`, `recon.run`, `recon.resolve`, `audit.read`, `reports.read`, `staff.manage`, `migration.manage` and `orgs.verify`.
+
+| Role (fa) | Role id | Typical permissions |
+|---|---|---|
+| پشتیبانی | `support` | users.read, tx.read, disputes.manage |
+| کارشناس مالی (ثبت‌کننده) | `finance_maker` | tx.read, adjustments.request, recon.run, recon.resolve(request) |
+| ناظر مالی (تأییدکننده) | `finance_checker` | tx.read, adjustments.approve |
+| انطباق | `compliance` | users.read, users.pii.reveal, freeze.request, alerts.manage, audit.read |
+| سرپرست انطباق | `compliance_lead` | freeze.approve, audit.read |
+| مدیر پیکربندی | `config_admin` | config.request |
+| مدیریت | `management` | config.approve, reports.read |
+| حسابرس | `auditor` | read-only everything, including audit.read; no reveal |
+| مدیر سیستم | `super_admin` | staff.manage (role changes themselves need a second super_admin) |
+
+Server rules: the checker must not be the maker, must hold the `.approve` permission, and requests expire (default 72 h). The decision and the execution result are both recorded.
+
+### 6.4 Information architecture and screens
+
+| Nav (fa) | Route | Purpose | Phase |
+|---|---|---|---|
+| ورود | `/login`, `/login/totp`, `/enroll` | Password → TOTP. First login forces a password change and TOTP enrolment, then shows recovery codes once. | 8 |
+| پیشخوان | `/` | My queue (approvals waiting for me, assigned disputes, open alerts), today's key numbers. | 8 → 27 |
+| کاربران | `/users`, `/users/[id]` | Search (phone, national ID, user id, tx ref). User 360 tabs: پروفایل، احراز هویت، کیف و جیب‌ها، تراکنش‌ها، حساب‌های بانکی، نشست‌ها و دستگاه‌ها، پرونده‌ها، مسدودی‌ها، لاگ. | 13 |
+| تراکنش‌ها | `/transactions`, `/transactions/[ref]` | Lookup by ref. Shows the operation, its ledger postings (read-only) and provider refs. | 13 |
+| پرونده‌ها | `/disputes` | Queue, assignment, status workflow, internal notes vs. message to the customer. | 13, 24 |
+| تأیید دونفره | `/approvals` | Inbox (waiting for me / requested by me / all). Diff view of the request, approve or reject with a reason. | 14 |
+| اصلاح و بازگشت وجه | `/finance/adjustments` | Request an adjustment, refund or reversal. Every one is a maker-checker request. | 14 |
+| مغایرت‌گیری | `/finance/recon` | Daily runs per counterparty (PSP, bank, Charisma, Amian, Kariman). Matched, unmatched, resolve. | 18 |
+| انطباق | `/compliance/alerts`, `/compliance/freezes` | Alert queue (velocity, structuring, top-up→withdraw), case notes, freeze/unfreeze requests. | 19 |
+| لاگ حسابرسی | `/audit` | Filterable, exportable audit trail with hash-chain verification status. | 19 |
+| پیکربندی | `/config/assets`, `/fees`, `/limits`, `/kyc-levels`, `/products` | Versioned config with an effective date. Changes are maker-checker requests. Product availability replaces the demo scenarios. | 27 |
+| گزارش‌ها | `/reports` | KPIs (active users, volume, fee revenue, migration %, multi-product %, success rate). Safe CSV/XLSX export. | 27 |
+| مهاجرت امیان | `/migration` | Cohorts, schedule, progress, per-account reconciliation, rollback. | 28 |
+| سازمان‌ها | `/orgs` | Verify an org's identity, members, org approvals overview. | 26 |
+| کارکنان و نقش‌ها | `/staff` | Create staff, assign roles (maker-checker), reset TOTP (maker-checker), deactivate. | 8 |
+| حساب من | `/me` | Change password, regenerate recovery codes, active sessions. | 8 |
+
+### 6.5 Shared UI kit for admin (`admin/src/components/ui`)
+
+`AppShell` (sidebar, top bar, env banner, global search), `PageHeader`, `DataTable` (server pagination, column visibility, empty, loading and error states, sticky header, RTL sort icons), `FilterBar`, `KeyValue`, `Money` (amount + asset + `dir` handling), `Ltr`, `MaskedValue` (with reveal → reason dialog), `StatusPill`, `Dialog`/`Drawer` (focus trap, Esc, `aria-modal`), `ConfirmWithReason`, `ApprovalDiff`, `JalaliDate`, `JalaliRangePicker`, `Tabs` (ARIA, arrow keys mirrored for RTL), `Toast`, `ErrorState` (problem+json → Persian message + requestId copy button).
+
+---
+
+## 7. External integrations
+
+Every provider lives in `backend/src/integrations/<name>/` as `port.ts` (the interface), `fake.ts` (deterministic, controllable from tests with scenario hooks, which replace the client's `DemoPanel` scenarios) and `<real>.ts`. The adapter is chosen by env (`SMS_PROVIDER=fake|kavenegar`). Provider calls happen in workers, with timeouts, retries using backoff (reads only, or idempotent writes using the provider's own reference), and a circuit breaker that flips a `feature_flags` outage.
+
+| Port | Real target | Used for | Phase |
+|---|---|---|---|
+| `SmsSender` | Kavenegar (Verify/Lookup templates) | OTP, step-up, notifications | 6 |
+| `IdentityInquiry` | Finnotech or Jibit, **Shahkar** | Mobile ↔ national-ID match at signup / KYC 1 | 10 |
+| `KycProvider` | Finnotech / Jibit (identity, face match) | KYC 2/3 | 10 |
+| `BankInquiry` | Finnotech / Jibit (IBAN → owner) | Bank account verification (A12, A13) | 10 |
+| `PaymentGateway` | Shaparak IPG of a chosen PSP | Top-up: token → redirect → callback → verify → settle/reverse, and inquiry | 15 |
+| `PayoutRail` | Bank API or Finnotech/Jibit transfer (Paya/Satna/Pol) | Withdrawals, bounces | 17 |
+| `PriceFeed` | TBD per asset (USD, crypto, gold) | Quotes | 16, 20 |
+| `FundGateway` | **Charisma** | Gold fund (and other funds?) issue/redeem, NAV, T+n settlement | 20 |
+| `AmianGateway` | Legacy Amian API (contract later) | Projects, invest, profits, account link, migration snapshot | 21, 28 |
+| `KarimanGateway` | Qatreh/Kariman sibling project | Plans, donations, waqf receipts | 22 |
+
+---
+
+## 8. Phases
+
+Each phase lists its **goal**, **prerequisites**, **tasks**, **done when** and **out of scope**. Tracks: **F** = foundation, **B** = backend, **C** = customer client, **A** = admin. Phases 1–3 (client-only) can run in parallel with 4–7 if two people are working.
+
+Every phase is done only when it also meets these conditions:
+- typecheck, lint, test and build pass in every touched workspace, and CI is green.
+- New endpoints are in the OpenAPI document and the contracts are regenerated.
+- Every new mutation has an e2e test covering idempotent replay, the wrong owner (IDOR) and an invalid body.
+- No new `number` is used for money and no floats appear in amounts.
+- The tracker row is ticked and the session log updated.
+- The `CLAUDE.md` files are updated when a convention changes.
+
+---
+
+### Phase 0: Repo foundations (F)
+
+**Goal:** make every later session reproducible and checked by CI.
+**Tasks**
+1. Put Node on PATH (install Node 24 LTS or 22 LTS with nvm-windows) and add `.nvmrc` and `engines`. Document it in the root README.
+2. Install **Memurai** as a Windows service, with `REDIS_URL` in `.env`. Spike: run a BullMQ queue/worker round trip and record the result in the session log. If it fails, open the D5 fallback.
+3. Convert to npm workspaces (`client`, `backend`, and empty `packages/contracts`, `packages/fa-kit`). Make one root lockfile. Fix `client/next.config.ts` `turbopack.root` for the workspace root.
+4. ESLint (flat config) + Prettier in both apps. `typescript-eslint` strict, `jsx-a11y` and `react-hooks` in client. Turn on `noUncheckedIndexedAccess` and remove `allowJs`. Pin exact dependency versions.
+5. Root scripts: `typecheck`, `lint`, `test`, `build` running across workspaces.
+6. `.github/workflows/ci.yml`:
+   - Node from `.nvmrc`, with Postgres 17 and Redis service containers.
+   - Backend migrate + test against `amin_test`.
+   - Client typecheck, lint and build.
+   - gitleaks, `npm audit --omit=dev` and jscpd (warning only for now).
+7. Add Renovate config and `CODEOWNERS`.
+8. Root `CLAUDE.md`: the phase protocol (top of this file), money rules (link to the backend one), the workspace map and the Windows command gotchas.
+
+**Done when:** `npm run typecheck && npm run lint && npm test && npm run build` passes from the root, CI is green on a PR, and the BullMQ spike result is recorded.
+**Out of scope:** any behaviour change.
+
+### Phase 1: Client — remove the dangerous surface (C)
+
+**Prerequisites:** P0. **Covers:** audit Phase 1.
+**Tasks**
+- Delete `DemoPanel`, the scenario menu items, the `setScenario`, `reset` and `settlePending` methods and the `Scenario` type. Remove the "any code accepted" hint.
+- Delete `client/src/app/admin` and its nav entries. Copy its requirements into §6 (already done here).
+- Security headers and a CSP with a nonce in `src/proxy.ts` (read `node_modules/next/dist/docs/` first). Add `poweredByHeader: false`.
+- Add `src/lib/env.ts` (zod) and remove the `localhost` fallback in `PRODUCT_SITES`.
+- Add `src/lib/safe-href.ts` and apply it to `Notice.href` and `Block.action.href`.
+- CSV export: quote every field and neutralize formula prefixes.
+- Bump the seed `version`.
+
+**Done when:** the audit's §4 Phase 1 checks pass (headers via `curl -sI`, no demo or admin strings in `.next/static`, `/admin` returns 404).
+
+### Phase 2: Client — layout and UI primitives (C)
+
+**Prerequisites:** P1. **Covers:** the first half of audit Phase 2.
+**Tasks**
+- Move pages into the `(public)`/`(app)` route groups and add `error.tsx`, `global-error.tsx` and `not-found.tsx`.
+- Split `components/ui.tsx` into `components/ui/*` primitives (Button, Field with a fieldset mode, TextInput, Select, AmountInput, SegmentedControl, Switch, ChipGroup, SwatchPicker, ProgressBar, ListRow, KeyValueList, Card, Banner, Pill, Empty, Page, PageHead, Section, Dialog/Drawer, ActionTile). Domain components move to `features/*`.
+- Replace the duplicates listed in audit §2. Add `lib/nav.ts` and `tx-meta.ts`, and replace hex literals with tokens.
+- Move `format.ts` into `packages/fa-kit` (so the admin can reuse it) and re-export it from the client.
+- ESLint boundaries: `no-restricted-imports` and the ban on raw `<button>/<input>/<select>` in `app/**`. Add `components/ui/README.md`.
+
+**Done when:** every page renders as before (manual click-through), jscpd reports less duplication, and lint fails on a raw `<button>` in `app/`.
+
+### Phase 3: Client — OperationFlow (C)
+
+**Prerequisites:** P2. **Covers:** the second half of audit Phase 2.
+**Tasks:**
+- Build `features/operations/` (`useOperation`, `OperationFlow`, `Invoice`, `Receipt`, `Blocker`, `problem-messages.ts` keyed by the §5 error codes).
+- Port all 11 operation pages onto it. At this stage it still runs on the temporary store, but `check()` already returns **error codes** that `problem-messages.ts` translates.
+- Generate a fresh `crypto.randomUUID()` key per intent, which fixes the shared split key in `AutoSettings`.
+- Add Vitest + Testing Library tests for each `OperationFlow` state.
+
+**Done when:** all 11 pages run through `OperationFlow`, the state tests pass, and the pages contain no hand-built `Block` objects.
+
+### Phase 4: Backend platform (B)
+
+**Prerequisites:** P0.
+**Tasks**
+1. Dual listener (D2): public and admin Fastify apps from one `main.ts`, each with its own module graph root and its own Swagger document. Add `ADMIN_PORT` to env.
+2. `platform/errors`: code catalog, a `DomainError` base, and a global exception filter → problem+json (maps the existing ledger errors). Zod validation pipe → `400 VALIDATION` with field paths.
+3. Request ID (`x-request-id` in and out) and pino logging with a redaction list.
+4. `platform/clock` (injectable, with a fake for tests and Tehran day helpers).
+5. `platform/redis` (ioredis) and `platform/queue` (BullMQ). Switch the rate limit to the Redis store.
+6. `platform/idempotency`: interceptor + `http_idempotency` table (migration `0002`). Requires the header on `@Mutation()` routes.
+7. `platform/csrf`: `GET /csrf` + guard (Origin check + token).
+8. OpenAPI: zod → OpenAPI 3.1 (`nestjs-zod` or `zod-openapi`), plus a script `npm run contracts` that writes `packages/contracts/openapi.{public,admin}.json` and generated TS. Add a CI drift check.
+9. E2E harness: `test/app.e2e.ts` helper that boots the apps with `fastify.inject`, a transaction-scoped DB and the fake clock.
+
+**Done when:**
+- e2e tests pass for the problem+json shape, idempotent replay (same response, header `Idempotent-Replayed: true`), key reuse 409, CSRF rejection and the admin route being absent on the public port.
+- The contracts are generated.
+
+### Phase 5: Domain schema and ledger v2 (B)
+
+**Prerequisites:** P4.
+**Tasks**
+1. Migration `0003_domain.sql`:
+   - Tables: `owners`, `users` (minimal), `pockets`, `lots`, `assets`, `asset_rules`, `fee_schedules`, `kyc_limits`, `feature_flags`, `operations`, `quotes` (shell), `audit_log` (hash-chained, append-only trigger) and `outbox`.
+   - Alter `accounts` with owner, pocket FK, lot and kind, and change the unique key.
+2. Migration `0004_roles.sql`: DB role `amin_app` with `INSERT, SELECT` only on ledger and audit tables. Document how the app connects as it, and keep migrations running as the owner.
+3. `LedgerService.postWithin(tx, input)`, `reverse(transactionId, key)`, `statement(accountId, cursor)`, and a `getOrCreateAccount(pocket, asset, state, lot)` helper. Keep `post()` as a wrapper.
+4. `platform/db`: `withTransaction(fn)` helper (sets `SERIALIZABLE` where needed, retries on `40001`).
+5. Reference-data seed script `npm run seed:reference`. It holds assets and rules translated from `client/src/lib/seed.ts` (placeholder values, flagged), fee schedules, KYC limits and system accounts. **No demo users.**
+6. `AuditService.record()` with a hash chain and a verification query.
+7. `OutboxService` with an enqueue-in-transaction method and a relay worker.
+
+**Done when:**
+- Integration tests pass: postWithin rolls back with the caller, lots are unique per unlock date, the app role can't `UPDATE ledger_entries`, the audit chain verifies and detects tampering, and outbox rows publish exactly once.
+
+### Phase 6: Customer identity — OTP and sessions (B)
+
+**Prerequisites:** P5. **Covers:** A2–A5, A10 (server side).
+**Tasks**
+- `SmsSender` port with fake and Kavenegar adapters (Lookup templates, no secrets in logs).
+- `POST /auth/otp/request`: Iranian mobile validation (normalize to `+98…`), per-phone and per-IP rate limits, a hashed 6-digit code with a 2-minute TTL, a resend cooldown and a generic response that doesn't reveal whether the account exists.
+- `POST /auth/otp/verify`: 5 attempts before lockout, constant-time compare, user created on first verify, session created in Redis, `__Host-kif_sid` cookie, and session-ID rotation.
+- `POST /auth/logout`, `GET /me`, `GET /me/sessions`, `DELETE /me/sessions/{id}`.
+- Session guard, `@CurrentUser()` decorator and owner scoping helper.
+- `POST /auth/legacy-link` is a stub returning `501` until P28. Note A6.
+
+**Done when:** e2e tests pass for the happy path, wrong code, lockout, rate limit, expired code, logout invalidation, cookie flags, and the fake SMS capturing the code in tests.
+
+### Phase 7: Staff identity, RBAC, admin audit (B, A)
+
+**Prerequisites:** P5.
+**Tasks**
+- Migration: `staff_users`, `staff_roles`, `staff_role_permissions`, `staff_sessions` (audit).
+- Seed the roles from §6.3. A CLI `npm run staff:create-superadmin` runs interactively on the server and is the only bootstrap path.
+- Argon2id hashing (`@node-rs/argon2`), password policy and breach check (local list).
+- TOTP (`otplib`) with an encrypted secret (an `ENCRYPTION_KEY` env, AES-256-GCM via `platform/crypto`), 10 hashed recovery codes and a replay guard (last used step).
+- Endpoints on the admin app:
+  - `POST /admin/auth/login` returns a partial session that needs TOTP.
+  - `POST /admin/auth/totp`, `POST /admin/auth/enroll`, `POST /admin/auth/logout`, `GET /admin/me`.
+  - Staff CRUD. Role changes are recorded as pending approvals once P14 lands; until then only a super_admin may change roles, and it is audited.
+- Guards: `StaffSessionGuard` (TOTP-verified, idle 15 min and absolute 8 h), `@RequirePermission()`, and a re-auth window for sensitive actions.
+- `AdminAuditInterceptor`: every admin request writes `audit_log` (actor = staff).
+- Optional IP allowlist (`ADMIN_ALLOWED_CIDRS`).
+
+**Done when:** e2e tests pass for login without TOTP → 401, permission denied → 403 audited, session timeout, recovery-code single use and the TOTP replay rejected.
+
+### Phase 8: Admin app scaffold (A)
+
+**Prerequisites:** P7, and P2 for `fa-kit`.
+**Tasks**
+- `admin/` workspace: Next 16, Tailwind v4 and Estedad. `<html lang="fa" dir="rtl">`. Port 3200. Security headers and CSP proxy, env validation.
+- `packages/fa-kit`: theme tokens CSS, `formatAmount`, `faDigits`, `JalaliDate`, `Ltr`, `mask*` helpers. Unit tests.
+- API client: `openapi-fetch` with admin types, CSRF header, problem+json → `ApiError` and a 401 → `/login` redirect. TanStack Query provider.
+- UI kit from §6.5 (at least AppShell, PageHeader, DataTable, Dialog, Tabs, StatusPill, MaskedValue, ErrorState, Toast, Money, JalaliDate).
+- Screens:
+  - ورود → TOTP → first-login enrolment (QR code rendered locally, recovery codes shown once).
+  - پیشخوان (placeholder cards) and حساب من.
+  - کارکنان و نقش‌ها (list, create, deactivate, roles).
+- Persian copy file and `problem-messages.ts` for admin.
+- Admin `CLAUDE.md`: RTL rules, formal tone, no logic, permissions come from `GET /admin/me`, and navigation hides what the staff member can't access (the server still enforces it).
+- Vitest + Playwright smoke tests (login flow with fixtures) and axe on the login and shell pages.
+
+**Done when:** a seeded super-admin can log in with TOTP, create a support user, and see a nav limited by permissions. Axe reports no serious violations, and `dir="rtl"` looks right in screenshots for both Chrome and Firefox.
+
+### Phase 9: Passkeys and step-up (B, C)
+
+**Prerequisites:** P6. **Covers:** A7, A8.
+**Tasks**
+- Backend:
+  - `@simplewebauthn/server`: registration and login options + verify, with `rpId` and origin from env, counter checks and a server-side challenge store (Redis, 5 min).
+  - `GET/POST/DELETE /me/passkeys` (all behind step-up).
+  - Step-up framework: `@RequireStepUp('withdraw')` → `401 STEP_UP_REQUIRED`, and `POST /auth/step-up/{otp|passkey}`.
+- Client: `features/auth/passkey.ts` on `@simplewebauthn/browser`, and a `StepUpDialog`.
+- Settings page: remove the fake 2FA toggle (A9).
+
+**Done when:** e2e tests pass with a virtual authenticator in Playwright (Chromium CDP) and step-up expiry.
+
+### Phase 10: KYC and bank accounts (B)
+
+**Prerequisites:** P6. **Covers:** A11–A13.
+**Tasks**
+- Ports `IdentityInquiry` (Shahkar), `KycProvider` and `BankInquiry`, each with a fake and a Finnotech **or** Jibit adapter (one real adapter, chosen in-session from the available contract).
+- KYC level 1 = OTP + national ID + Shahkar match. Levels 2/3 are asynchronous provider cases (`POST /kyc/{level}/start`, a webhook or polling worker, and `GET /kyc`).
+- `POST /bank-accounts` runs IBAN mod-97 validation, a bank-code lookup and an owner inquiry, then matches the owner against the KYC name (normalized Persian: ی/ي, ک/ك, ZWNJ, spaces). `DELETE` requires step-up.
+- `GET /me/limits` reads from `kyc_limits`.
+- The national ID is stored encrypted, plus a hash for lookup.
+
+**Done when:** e2e tests cover the match and mismatch cases, invalid IBAN, an IBAN belonging to someone else, and a level upgrade via a fake webhook.
+
+### Phase 11: Policy engine, wallet and pockets API (B)
+
+**Prerequisites:** P5, P10. **Covers:** audit §1b and A1.
+**Tasks**
+- `policy/`: a pure `evaluate(context, intent) → Allowed | Denied{code, params}` that ports every branch of `check()`, plus the branches the client skipped (convert limits, schedules, split, gift redeem).
+  - Its inputs are loaded server-side: migration stage, feature flags, freezes, pocket lock (server clock), KYC, verified bank, daily usage (Tehran day), asset rules and available balance.
+  - Unit tests are table-driven, one per code.
+- `allowedActions` computation for each holding and pocket.
+- Endpoints:
+  - `GET /assets`, `GET /wallet` (totals computed server-side, with `countsInTotal`) and `GET /pockets`.
+  - `POST /pockets`, `PATCH /pockets/{id}` (name, colour, goal) and `POST /pockets/{id}/lock`, which is irreversible and requires step-up.
+  - `GET /transactions` (cursor, filters, owner-scoped) and `GET /transactions/{ref}`.
+- Default pockets are created on user creation.
+- The transaction ref generator uses a CSPRNG with a human-friendly `KF-` format and a uniqueness constraint.
+
+**Done when:** every `check()` branch from the audit table has a unit test, IDOR tests pass on every read, and a locked pocket rejects a move with `POCKET_LOCKED {until}`.
+
+### Phase 12: Client API foundation (C)
+
+**Prerequisites:** P3, P6, P11. **Covers:** audit Phase 3 items 1–3 for reads.
+**Tasks**
+- `lib/api/client.ts` (`openapi-fetch` with credentials, CSRF, Idempotency-Key, timeout, `ApiError`, 401 → `/login`, no automatic POST retry).
+- TanStack Query with `useMe`, `useWallet`, `usePockets`, `useTransactions` and `useAssets`.
+- Real OTP login, logout with `queryClient.clear()`, and `Shell` gating on `GET /me`.
+- Read pages switch to the API: home, assets, pockets, activity, activity detail, notifications (empty state until P24), settings, banks and verify.
+- The `store.tsx` mutators that remain are marked `@deprecated temp` and get removed phase by phase.
+- Nothing sensitive is left in `localStorage`.
+- `AmountInput` emits a minor-unit string via `fa-kit`.
+
+**Done when:** you can sign in through the fake SMS (the code is shown in the backend dev log only), see a real empty wallet, and the devtools Application tab shows only the HttpOnly cookie.
+
+### Phase 13: Admin — support and users (A, B)
+
+**Prerequisites:** P8, P11.
+**Tasks**
+- Admin API:
+  - `GET /admin/users?q=` (phone, national ID hash, id, ref) and `GET /admin/users/{id}` (all 360 sections).
+  - `POST /admin/users/{id}/reveal {field, reason}`, which is audited.
+  - `GET /admin/transactions/{ref}`, including the operation and its read-only ledger postings.
+  - `GET /admin/users/{id}/sessions` and `DELETE` for a forced logout (audited).
+- Admin UI: users list and search, the User 360 tabs (§6.4), transaction lookup and global search in the top bar.
+- Disputes, minimal version: the admin queue and status workflow on the `disputes` table (migration). The customer side comes in P24.
+
+**Done when:** a support user can find a user by phone, sees masked PII, a reveal requires a reason and appears in `audit_log`, and an auditor role can view but not reveal.
+
+### Phase 14: Maker-checker framework and adjustments (B, A)
+
+**Prerequisites:** P13. **Covers:** A14.
+**Tasks**
+- `approval_requests` and `approval_decisions`.
+- An `ApprovalHandler` registry (`type`, zod payload schema, `requestPermission`, `approvePermission`, `execute(tx, payload)`, `describe(payload)` for the Persian diff). Execution runs **inside** the approving transaction and is idempotent by request id.
+- Server rules: maker ≠ checker, a permission check for each step, expiry, the maker can cancel, and a reason is required on reject.
+- First handlers:
+  - `ledger.adjustment` (to or from `suspense`, with a mandatory reason and ticket).
+  - `ledger.reversal` (reverses a whole transaction).
+  - `staff.role_change` (retrofit from P7).
+  - `staff.totp_reset`.
+- Admin UI: approvals inbox with three tabs, a request form for adjustments, a diff view and approve/reject dialogs with a reason. Pending counts appear in the sidebar badge.
+
+**Done when:**
+- e2e tests pass: self-approval → `APPROVAL_SELF_FORBIDDEN`, approval of an expired request rejected, approval executes exactly once under a double click, and an adjustment shows up in the user's statement.
+
+### Phase 15: Top-up via Shaparak PSP (B, C)
+
+**Prerequisites:** P11, P12. **Covers:** the `topup` row of audit §1c.
+**Tasks**
+- `PaymentGateway` port with a fake (a hosted fake-PSP page served by the backend in dev only, with ok/cancel/pending/fail buttons that replace the demo gateway scenario) and one real Shaparak IPG adapter.
+- Flow:
+  1. `POST /topups {pocketId, amount}` → `operations` row + PSP token → `{redirectUrl}`.
+  2. The callback endpoint never trusts query params. It verifies with the PSP server-to-server and checks the amount and terminal.
+  3. Ledger: `psp_clearing → user free`. Settle, or reverse on mismatch.
+  4. `GET /topups/{id}` for polling.
+  5. A worker queries PSP inquiry for stuck pending top-ups. A late success after a timeout is handled.
+- Round-up and split hooks are a placeholder interface (implemented in P25).
+- Client: `/topup` redirects to the PSP, and `/topup/return` polls and shows the receipt or pending state.
+
+**Done when:** e2e tests pass for success, user cancel, verify failure → no credit, duplicate callback → a single credit, and a stuck pending resolved by the worker. A Playwright happy path runs through the fake PSP.
+
+### Phase 16: Quotes, internal move, convert (B, C)
+
+**Prerequisites:** P15.
+**Tasks**
+- `quotes/`: a `PriceFeed` port (fake with a controllable rate, real TBD) and a fee calculator from `fee_schedules` (basis points, banker's rounding is **not** used, rounding direction always in the house's favour and documented).
+- `POST /quotes`. Quotes expire after 60 s by default, are single-use and bound to the owner and params.
+- `POST /transfers` (pocket → pocket with no quote, but lots and lock state carried over).
+- `POST /conversions {quoteId}` (rial ↔ USD ↔ crypto ↔ stable). Ledger legs go through `fx_treasury` per asset, and the fee goes to `fee_revenue`.
+- Crypto and USD stay behind feature flags until Q3 in §10 is answered.
+- Client: `/move`, `/pockets/[id]/move`, `/convert` and `/crypto` through `OperationFlow` with a server quote, an expiry countdown from `expiresAt` and a re-quote option.
+
+**Done when:** e2e tests cover an expired quote → `QUOTE_EXPIRED`, a param mismatch → `QUOTE_MISMATCH`, a double submit → one conversion, and limits applied to conversions (the bug from audit §1b is fixed). The ledger balances per asset.
+
+### Phase 17: Withdrawals and payouts (B, C)
+
+**Prerequisites:** P16, P9, P10.
+**Tasks**
+- `POST /withdrawals {quoteId, bankAccountId}` with step-up, a verified bank and limits. The ledger holds funds `free → blocked`, then enqueues the payout.
+- `PayoutRail` port with a fake (success/bounce controls) and a real adapter (bank API or Finnotech/Jibit transfer).
+- On success: `blocked → payout_in_flight → bank_settlement`. On bounce: reverse to `free` with a `returned` status and a notification.
+- Cut-off times and rail choice (Paya/Satna/Pol by amount and time) are configured in `catalog`.
+- Client: `/withdraw` through `OperationFlow` + `StepUpDialog`.
+
+**Done when:** e2e tests cover the bounce path restoring the balance, step-up required, an unverified bank → `BANK_UNVERIFIED`, and a daily limit across two withdrawals that straddle Tehran midnight (fake clock).
+
+### Phase 18: Admin — reconciliation (A, B)
+
+**Prerequisites:** P15, P17, P14.
+**Tasks**
+- `recon_runs` and `recon_items`.
+- Importers for the PSP settlement file or API and the bank statement (CSV/Excel parsers with strict schemas). Charisma, Amian and Kariman importers are stubs filled in by their phases.
+- Matching engine (by ref, amount and date window) produces matched, unmatched-ours and unmatched-theirs items, and amount differences.
+- Resolution creates a maker-checker request (`recon.resolve` → adjustment handler).
+- A daily scheduled run.
+- Admin UI: مغایرت‌گیری dashboard per counterparty per day, an item list and resolution.
+
+**Done when:** a fixture file with one missing and one mismatched item produces exactly those two exceptions, and resolution goes through approval.
+
+### Phase 19: Admin — compliance and audit viewer (A, B)
+
+**Prerequisites:** P14.
+**Tasks**
+- Alert rules (SQL or workers on the outbox): many top-ups just under a limit in one day (structuring), withdrawal soon after a top-up, velocity, and first-time large amounts. Thresholds come from `catalog`.
+- `compliance_alerts` with assignment, notes and outcome.
+- Freezes:
+  - Freeze and unfreeze are maker-checker handlers. They move funds `free ↔ blocked`, either for a specific amount or the whole account, with a `freeze_id`.
+  - The policy returns `FUNDS_FROZEN`, and the customer sees only the generic message.
+- Audit viewer: filters (actor, action, target, date range in Jalali), hash-chain verification status, and a safe CSV export.
+- Admin UI for alerts, freezes and audit.
+
+**Done when:** a freeze blocks a withdrawal with `FUNDS_FROZEN`, an unfreeze restores it, both appear in the audit trail, and a tampered audit row is flagged by verification.
+
+### Phase 20: Gold and funds via Charisma (B, C)
+
+**Prerequisites:** P16, P18.
+**Tasks**
+- `FundGateway` port with a fake and a **Charisma** adapter: NAV feed, issuance (صدور) and redemption (ابطال) orders, order status, and T+n settlement.
+- Subscription: rial `free → blocked`, order sent, then the units are credited `pending` and become `free` on confirmation. Redemption is the reverse.
+- Physical-gold asset (`gold`, grams, 3 decimals) vs. the gold-fund unit (`fund-gold`). The model depends on Q4 in §10. If it is fund-only, the `gold` asset is hidden.
+- Charisma recon importer.
+- Client: `/gold`, `/assets/[id]/trade` with a real quote (NAV-based) and pending-order states.
+
+**Done when:** a subscription and redemption round trip works against the fake with T+1 settlement on the fake clock, recon matches the fake Charisma report, and an expired quote is rejected.
+
+### Phase 21: Amian investments and profits (B, C)
+
+**Prerequisites:** P16. Details come with the Amian contract (D8).
+**Tasks**
+- `AmianGateway` port with a fake: projects list, invest order, and profit-distribution feed.
+- `POST /investments {quoteId}` creates token units in `locked` lots with an `unlock_at` from the asset rules (server clock). A worker unlocks lots when they mature.
+- Profits are credited as `claimable`. `POST /profits/{id}/split` and `/claim` work against claimable balances. Debt tokens convert to rial at maturity.
+- Client: invest flows, pocket pages and the claimable banner.
+
+**Done when:** lots unlock exactly at `unlock_at` on the fake clock, a split totals 100% or less (server validation), and claimable → free is idempotent.
+
+### Phase 22: Kariman donations and waqf (B, C)
+
+**Prerequisites:** P16.
+**Tasks**
+- `KarimanGateway` with a fake: plans with raised/need figures and the verified flag, donation receipts.
+- `POST /donations {quoteId, planId, kind: charity|waqf}`. The fee is applied correctly (this fixes audit §1c `give`: tokens on the **net** amount). Donation and waqf tokens are non-transferable (policy) and `countsInTotal: false`.
+- Client: `/give` with impact data from the API.
+
+**Done when:** gross = net + fee holds exactly in the ledger, a transfer of a waqf token is rejected with `ASSET_RULE`, and plans come from the API.
+
+### Phase 23: QR payments and gifts (B, C)
+
+**Prerequisites:** P16, P9.
+**Tasks**
+- Merchants registry (admin-managed later). The QR payload is signed (HMAC or Ed25519) with the merchant id, an optional amount and an expiry. `POST /qr-payments {qrPayload, amount}` verifies the signature and the merchant status.
+- Gifts:
+  - `POST /gifts` uses a CSPRNG code (stored only as a hash), holds funds in `gift_liability` and has an expiry. Step-up applies above a threshold.
+  - `POST /gifts/redeem` is rate-limited per user and IP, forbids self-redeem and is idempotent.
+  - A worker refunds expired gifts.
+- Client: `/pay`, `/scan` (camera via `Permissions-Policy camera=(self)` on that route only) and `/gift`.
+
+**Done when:** a forged QR is rejected, a gift is redeemed exactly once under a race, an expired gift is refunded, and the redeem rate limit triggers.
+
+### Phase 24: Notifications and disputes, customer side (B, C)
+
+**Prerequisites:** P13.
+**Tasks:**
+- A `notifications` table fed from outbox events (top-up done, withdrawal bounced, profit ready, schedule upcoming, and so on). There is a Persian template per event.
+- In-app endpoints are `GET /notifications` and `POST /notifications/read`.
+- Optional SMS per event type, with user preferences.
+- Disputes: `POST /disputes {transactionRef?, subject, body}`, `GET /disputes` and the thread with staff replies (from P13's admin queue).
+- Client: notifications page with an unread badge, a dispute entry point from `activity/[id]` and the migration report.
+
+**Done when:** a bounced withdrawal produces exactly one notification, and a dispute created by a customer appears in the admin queue, where a staff reply is visible to the customer.
+
+### Phase 25: Automations — schedules, round-up, split (B, C)
+
+**Prerequisites:** P16, P22, P24.
+**Tasks**
+- `schedules` CRUD: weekly or monthly, with the next run computed in Tehran time. Jalali month boundaries are **not** used for "monthly" unless decided otherwise. Decide this in-session and document it.
+- BullMQ repeatable jobs. Each occurrence uses the key `schedule:<id>:<yyyy-mm-dd>` as its idempotency key, and the policy is evaluated on each run. On failure, the user is notified and the schedule is not retried in a loop.
+- Round-up on card/QR payments, with the amount computed in the quote. Split on top-up credit, with the rules validated server-side.
+- Client: the `/auto` page. Delete `runSchedule` from the store.
+
+**Done when:** a schedule runs exactly once per occurrence across a worker restart, a policy denial is notified, and a split over 100% is rejected.
+
+### Phase 26: Organizations (B, C, A)
+
+**Prerequisites:** P14, P21, P22. **Covers:** A16.
+**Tasks**
+- `orgs`, `org_members` and `org_roles` (مدیر, مدیر مالی, گزارشگر). Invitations are by phone and need OTP acceptance.
+- Org pockets owned by `owners(kind=org)`.
+- Org withdrawals and profit distribution need org-level two-person approval (reusing the maker-checker engine with an org scope).
+- Batch profit distribution to investors is a long-running job with progress.
+- Usage reports are published to investors and donors.
+- Client: `/org` gated by `allowedActions`.
+- Admin: org verification and the org overview.
+
+**Done when:** a reporter role can't withdraw (403), an org withdrawal needs a second org member, and a batch distribution is idempotent per investor.
+
+### Phase 27: Admin — configuration and reports (A, B)
+
+**Prerequisites:** P14 and the feature phases that own each config.
+**Tasks**
+- Admin config UI for assets and rules, fee schedules, KYC limits and product availability (feature flags). Each change is a versioned row with `effective_from`, created through a maker-checker handler, with a diff view.
+- Reports: materialized views refreshed by a job (active users, volume by type, fee revenue, success rate, migration %, multi-product %).
+- KPI dashboard with charts.
+- CSV/XLSX export, safe against formula injection.
+
+**Done when:** a fee change takes effect only after approval and only from `effective_from` (quotes before and after are tested), and the KPI numbers match fixture SQL.
+
+### Phase 28: Amian migration (B, C, A)
+
+**Prerequisites:** P21, the Amian contract, and P18. **Covers:** A6, A17.
+**Tasks**
+- `AmianGateway` real adapter for account lookup and ownership proof (OTP on the Amian-registered phone), snapshots and the read-only cutover call.
+- Server-driven stages (`linked → display → scheduled → moving → verify → done | rolledback`) per `migration_accounts`.
+- Moving runs in a worker:
+  1. Freeze the Amian side.
+  2. Take a snapshot.
+  3. Post opening balances from `migration_opening` with lots and unlock dates preserved.
+  4. Reconcile before and after, rolling back on mismatch.
+- The policy returns `ACCOUNT_READ_ONLY` until `done`.
+- `POST /migration/confirm` and dispute on mismatch.
+- Admin: cohorts, scheduling, progress, per-account recon and rollback (maker-checker).
+- Client: `/migration` from the server state.
+
+**Done when:** a mismatch fixture triggers an automatic rollback with no customer balance left behind, the opening balances match the snapshot to the minor unit, and read-only is enforced during `moving`.
+
+### Phase 29: Client cleanup and end-to-end suite (C, A)
+
+**Prerequisites:** all feature phases.
+**Tasks**
+- Delete `lib/store.tsx`, `lib/seed.ts`, `check()` and the domain types replaced by the contracts. Run the audit §4 Phase 3 grep checks.
+- Playwright suites for client and admin against a real backend with fake providers (`docker`-free: CI service containers). Cover every error code and run axe on every page.
+- Sentry or equivalent error monitoring with PII scrubbing on both front-ends.
+
+**Done when:** the audit's Phase 3 and Phase 4 verification lists pass and the e2e suite is green in CI.
+
+### Phase 30: Hardening and launch readiness (F)
+
+**Prerequisites:** P29. This may take two sessions.
+**Tasks**
+- Load test the ledger and hot endpoints (k6). Targets: p95 under 300 ms at the expected peak, no deadlocks, and serialization retries within budget.
+- Security review:
+  - `/security-review`, plus a dependency audit.
+  - Session, CSRF and CSP review.
+  - IDOR sweep.
+  - Rate-limit review.
+  - Secrets management (no secrets in env files on disk in production; Windows DPAPI or a vault).
+- Postgres operations: PITR (WAL archiving), nightly base backups, a restore drill, `pg_stat_statements` and slow-query logging.
+- Deployment: production topology (decide Windows services via NSSM/IIS ARR vs. Linux). TLS, HSTS preload, separate admin hostname on the internal network or VPN, and the log pipeline.
+- Runbooks (Persian and English): stuck top-up, bounce spike, PSP outage (feature flag), recon mismatch, key rotation and staff offboarding.
+- Data retention and privacy review (national ID, KYC documents).
+
+**Done when:** a restore drill succeeds, the load test meets its targets, there are no high or critical findings open, and the runbooks are reviewed.
+
+---
+
+## 9. Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| The Memurai licence isn't suitable for production, or Redis can't run on the production Windows host | Sessions and queues block | The Phase 0 spike checks it. `RedisModule` sits behind an interface, and Postgres-backed sessions plus pg-boss are the fallback (see D5). |
+| PSP, Charisma, Finnotech/Jibit or Amian contracts are delayed | Feature phases stall | Fakes first, so every phase is done against a fake. The real adapter is a separate, small task. |
+| "Everything in the demo" makes the first release long (about 31 sessions) | Late feedback | Run a staging pilot after P17 with internal users (rial wallet + admin support, finance and maker-checker). |
+| Regulatory status of crypto, USD custody and physical gold | Legal exposure | These are behind feature flags and default off until Q3/Q4 are answered. |
+| Rounding and fee disputes | Customer complaints, recon noise | One fee calculator with a documented rounding direction, and invoice rows exactly as posted to the ledger. |
+| A single maintainer builds with Claude Code | Drift from the rules | CLAUDE.md rules, lint boundaries, CI gates, contract drift check and CODEOWNERS on money and auth paths. |
+| Bidi bugs (mixed Persian and Latin, numbers, IBANs) | Mis-read amounts or IBANs | `Ltr`/`bdi` components in `fa-kit`, Playwright screenshot checks for key screens. |
+
+---
+
+## 10. Open questions
+
+None of these block the phases before the one listed.
+
+| # | Question | Needed by |
+|---|---|---|
+| Q1 | Which **Shaparak PSP** (and is there more than one terminal)? Settle-required flow or auto-settle? | P15 |
+| Q2 | **Payout rail**: direct bank API (which bank?), or Finnotech/Jibit transfer? Do Paya/Satna cut-offs matter for the UX? | P17 |
+| Q3 | Are **crypto and USD** in scope legally for launch? (The demo's own note says crypto is outside the PRD.) Who is the counterparty or treasury? | P16 |
+| Q4 | **Gold**: Charisma gold fund units only, or also physical/melted gold (طلای آب‌شده) from another provider? Which other funds (fixed income, inflation-protection) go through Charisma? | P20 |
+| Q5 | **Kavenegar vs. another SMS** provider: final choice and sender line, plus OTP templates approved by the provider? | P6 (fake is fine until then) |
+| Q6 | **Finnotech or Jibit**: which one is contracted, and for which services (Shahkar, IBAN inquiry, face match, transfers)? | P10 |
+| Q7 | **Amian API**: auth method, endpoints for account lookup, snapshot, freeze and profits; cohort size; cutover window. | P21, P28 |
+| Q8 | **Qatreh/Kariman** integration: is it a shared ledger, an API, or does Kariman become a product inside Amin? | P22 |
+| Q9 | **Production hosting**: the same Windows Server, a different Windows host, or Linux? Domains for client, admin and API? | P30 (P0 for CI parity) |
+| Q10 | **Real limits and fees** (all current values are placeholders), and the regulator's KYC tier rules. | P11 (placeholders are seeded and flagged) |
+| Q11 | **Staff roster and the actual role split**: who are the makers and checkers in finance and compliance? | P14 |
+| Q12 | **Regulatory reporting** (e.g. suspicious-transaction reports to the FIU, data-retention periods). | P19, P30 |
+| Q13 | Does "monthly" in schedules mean the Jalali month or a 30-day interval? | P25 |
+
+---
+
+## Progress tracker
+
+| Phase | Title | Track | Status | PR |
+|---|---|---|---|---|
+| 0 | Repo foundations | F | ☐ | |
+| 1 | Client: remove dangerous surface | C | ☐ | |
+| 2 | Client: layout & UI primitives | C | ☐ | |
+| 3 | Client: OperationFlow | C | ☐ | |
+| 4 | Backend platform | B | ☐ | |
+| 5 | Domain schema & ledger v2 | B | ☐ | |
+| 6 | Customer identity (OTP, sessions) | B | ☐ | |
+| 7 | Staff identity, RBAC, admin audit | B/A | ☐ | |
+| 8 | Admin app scaffold | A | ☐ | |
+| 9 | Passkeys & step-up | B/C | ☐ | |
+| 10 | KYC & bank accounts | B | ☐ | |
+| 11 | Policy engine, wallet & pockets API | B | ☐ | |
+| 12 | Client API foundation | C | ☐ | |
+| 13 | Admin: support & users | A/B | ☐ | |
+| 14 | Maker-checker & adjustments | B/A | ☐ | |
+| 15 | Top-up via Shaparak PSP | B/C | ☐ | |
+| 16 | Quotes, move, convert | B/C | ☐ | |
+| 17 | Withdrawals & payouts | B/C | ☐ | |
+| 18 | Admin: reconciliation | A/B | ☐ | |
+| 19 | Admin: compliance & audit viewer | A/B | ☐ | |
+| 20 | Gold & funds (Charisma) | B/C | ☐ | |
+| 21 | Amian investments & profits | B/C | ☐ | |
+| 22 | Kariman donations & waqf | B/C | ☐ | |
+| 23 | QR payments & gifts | B/C | ☐ | |
+| 24 | Notifications & disputes (customer) | B/C | ☐ | |
+| 25 | Automations | B/C | ☐ | |
+| 26 | Organizations | B/C/A | ☐ | |
+| 27 | Admin: config & reports | A/B | ☐ | |
+| 28 | Amian migration | B/C/A | ☐ | |
+| 29 | Client cleanup & E2E suite | C/A | ☐ | |
+| 30 | Hardening & launch readiness | F | ☐ | |
+
+**Dependency summary:** 0 → {1→2→3}, {4→5→{6,7}}.
+- 7 → 8. 6 → {9, 10}. {5, 10} → 11.
+- {3, 6, 11} → 12. {8, 11} → 13 → 14.
+- {11, 12} → 15 → 16 → 17. {15, 17, 14} → 18. 14 → 19.
+- 16 → {20, 21, 22, 23}. 13 → 24. {16, 22, 24} → 25. {14, 21, 22} → 26.
+- 14 → 27. {21, 18} → 28. All → 29 → 30.
+- **Staging pilot after 17.**
+
+## Session log
+
+| Date | Phase | Summary | Follow-ups |
+|---|---|---|---|
+| 2026-11-28 | — | Analysis and this plan written. Decisions D1–D12 recorded. | Answer the open questions Q1–Q13 as contracts arrive. |
