@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { DomainError } from "../platform/errors/domain-error";
 
 export interface PostEntry {
   accountId: string;
@@ -13,17 +14,26 @@ export interface PostInput {
   meta?: Record<string, unknown>;
 }
 
-export class UnbalancedTransactionError extends Error {
-  readonly code = "LEDGER_UNBALANCED";
+// Domain errors: the exception filter maps them to problem+json through the platform catalog.
+export class UnbalancedTransactionError extends DomainError {
+  constructor(message?: string) {
+    super("LEDGER_UNBALANCED", message);
+  }
 }
-export class InsufficientFundsError extends Error {
-  readonly code = "INSUFFICIENT_FUNDS";
+export class InsufficientFundsError extends DomainError {
+  constructor(message?: string) {
+    super("INSUFFICIENT_FUNDS", message);
+  }
 }
-export class IdempotencyConflictError extends Error {
-  readonly code = "IDEMPOTENCY_KEY_REUSED";
+export class IdempotencyConflictError extends DomainError {
+  constructor(message?: string) {
+    super("IDEMPOTENCY_KEY_REUSED", message);
+  }
 }
-export class UnknownAccountError extends Error {
-  readonly code = "UNKNOWN_ACCOUNT";
+export class UnknownAccountError extends DomainError {
+  constructor(message?: string) {
+    super("UNKNOWN_ACCOUNT", message);
+  }
 }
 
 /**

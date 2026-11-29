@@ -10,3 +10,6 @@ backend/migrations
 *.md
 *.bat
 .claude
+packages/contracts/openapi.*.json
+packages/contracts/src/public.ts
+packages/contracts/src/admin.ts

@@ -1,29 +1,19 @@
 import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
-import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
-import helmet from "@fastify/helmet";
-import cookie from "@fastify/cookie";
-import rateLimit from "@fastify/rate-limit";
-import { AppModule } from "./app.module";
+import { createApp } from "./bootstrap";
 import { loadEnv } from "./config/env";
 
+/**
+ * Two Fastify apps from one process and one codebase (DEVELOPMENT_PLAN.md D2): the public app on
+ * `PORT` and the admin app on `ADMIN_HOST:ADMIN_PORT`, each with its own module graph and OpenAPI
+ * document. The admin listener must stay on an internal interface or VPN.
+ */
 async function bootstrap() {
   const env = loadEnv();
-  const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    new FastifyAdapter({ trustProxy: true }),
-  );
+  const pub = await createApp("public", env);
+  const admin = await createApp("admin", env);
 
-  await app.register(helmet);
-  await app.register(cookie, { secret: env.COOKIE_SECRET });
-  // Coarse global limit; auth endpoints get their own stricter limits.
-  await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
-
-  // The client calls the API with a session cookie, so credentials must be allowed for one origin only.
-  app.enableCors({ origin: env.CLIENT_ORIGIN, credentials: true });
-  app.enableShutdownHooks();
-
-  await app.listen(env.PORT, "0.0.0.0");
+  await pub.listen(env.PORT, "0.0.0.0");
+  await admin.listen(env.ADMIN_PORT, env.ADMIN_HOST);
 }
 
 void bootstrap();

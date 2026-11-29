@@ -24,7 +24,7 @@ Work is split into phases in `DEVELOPMENT_PLAN.md`. **One phase per session.**
 ```
 client/              customer app (port 3100), workspace name "kif"
 backend/             API (port 4000), workspace name "amin-backend"
-packages/contracts/  generated OpenAPI docs + types (Phase 4)
+packages/contracts/  generated OpenAPI docs + types (`npm run contracts`; commit the output, CI checks drift)
 packages/fa-kit/     Persian formatting / theme tokens shared by client and admin (Phase 2/8)
 ```
 

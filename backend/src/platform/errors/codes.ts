@@ -1,0 +1,52 @@
+/**
+ * The one catalog of API error codes (DEVELOPMENT_PLAN.md section 5). Each front-end maps a code to
+ * Persian copy in its own `problem-messages.ts`; the server only sends the code and its params.
+ * Add a code here before throwing it anywhere.
+ */
+export const PROBLEM_CODES = {
+  // Authorization decisions ported from the client's check() (FRONTEND_AUDIT_PLAN.md section 1b)
+  ACCOUNT_READ_ONLY: { status: 403, title: "Account is read-only" },
+  PRODUCT_UNAVAILABLE: { status: 503, title: "Product is unavailable" },
+  FUNDS_FROZEN: { status: 403, title: "Funds are frozen" },
+  POCKET_LOCKED: { status: 403, title: "Pocket is locked" },
+  KYC_REQUIRED: { status: 403, title: "A higher KYC level is required" },
+  BANK_UNVERIFIED: { status: 403, title: "Bank account is not verified" },
+  DAILY_LIMIT: { status: 403, title: "Daily limit exceeded" },
+  ASSET_RULE: { status: 403, title: "Not allowed for this asset" },
+  INSUFFICIENT_FUNDS: { status: 409, title: "Insufficient funds" },
+  // Quotes, auth, approvals
+  QUOTE_EXPIRED: { status: 409, title: "Quote expired" },
+  QUOTE_MISMATCH: { status: 409, title: "Quote does not match the request" },
+  STEP_UP_REQUIRED: { status: 401, title: "Step-up verification required" },
+  OTP_INVALID: { status: 400, title: "Invalid one-time code" },
+  OTP_LOCKED: { status: 429, title: "Too many attempts; try later" },
+  APPROVAL_SELF_FORBIDDEN: { status: 403, title: "A request cannot be approved by its maker" },
+  // Platform
+  VALIDATION: { status: 400, title: "Request validation failed" },
+  BAD_REQUEST: { status: 400, title: "Malformed request" },
+  UNAUTHENTICATED: { status: 401, title: "Authentication required" },
+  FORBIDDEN: { status: 403, title: "Forbidden" },
+  NOT_FOUND: { status: 404, title: "Not found" },
+  CSRF_INVALID: { status: 403, title: "CSRF check failed" },
+  RATE_LIMITED: { status: 429, title: "Too many requests" },
+  IDEMPOTENCY_KEY_REQUIRED: { status: 400, title: "Idempotency-Key header is required" },
+  IDEMPOTENCY_KEY_REUSED: {
+    status: 409,
+    title: "Idempotency key was already used with a different request",
+  },
+  IDEMPOTENCY_IN_PROGRESS: {
+    status: 409,
+    title: "A request with this idempotency key is still in progress",
+  },
+  NOT_IMPLEMENTED: { status: 501, title: "Not implemented" },
+  // Ledger invariants (these indicate a bug in the caller, not a user mistake)
+  LEDGER_UNBALANCED: { status: 500, title: "Ledger transaction is unbalanced" },
+  UNKNOWN_ACCOUNT: { status: 500, title: "Unknown ledger account" },
+  INTERNAL: { status: 500, title: "Internal error" },
+} as const;
+
+export type ProblemCode = keyof typeof PROBLEM_CODES;
+
+export function isProblemCode(value: unknown): value is ProblemCode {
+  return typeof value === "string" && Object.hasOwn(PROBLEM_CODES, value);
+}

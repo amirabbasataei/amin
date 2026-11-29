@@ -4,7 +4,7 @@ import globals from "globals";
 import prettier from "eslint-config-prettier";
 
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**", "coverage/**"] },
+  { ignores: ["dist/**", "node_modules/**", "coverage/**", "test/shims/**"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
@@ -17,7 +17,7 @@ export default tseslint.config(
   },
   {
     // Nest uses decorator-driven DI and empty modules.
-    files: ["**/*.module.ts"],
+    files: ["**/*.module.ts", "test/test-routes.ts"],
     rules: { "@typescript-eslint/no-extraneous-class": "off" },
   },
   { files: ["**/*.spec.ts"], languageOptions: { globals: { ...globals.node, ...globals.jest } } },

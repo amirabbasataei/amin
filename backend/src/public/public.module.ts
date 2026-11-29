@@ -1,0 +1,27 @@
+import { type DynamicModule, Module } from "@nestjs/common";
+import { AuthModule } from "../auth/auth.module";
+import type { Env } from "../config/env";
+import { DatabaseModule } from "../database/database.module";
+import { HealthModule } from "../health/health.module";
+import { LedgerModule } from "../ledger/ledger.module";
+import { PublicCsrfController } from "../platform/csrf/csrf.controllers";
+import { platformConfig } from "../platform/platform.config";
+import { PlatformModule } from "../platform/platform.module";
+
+/** Root of the customer-facing app (port `PORT`). Customer modules are added here as phases land. */
+@Module({})
+export class PublicModule {
+  static forRoot(env: Env): DynamicModule {
+    return {
+      module: PublicModule,
+      imports: [
+        PlatformModule.forRoot(platformConfig("public", env)),
+        DatabaseModule,
+        HealthModule,
+        LedgerModule,
+        AuthModule,
+      ],
+      controllers: [PublicCsrfController],
+    };
+  }
+}

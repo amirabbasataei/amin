@@ -17,7 +17,9 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "contracts": "npm run contracts -w amin-backend && npm run generate -w @amin/contracts",
+    "contracts:check": "node scripts/check-contracts.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
