@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"Kif" (کیف) / "Amin" (امین): a **frontend-only demo** of a Persian (RTL, `lang="fa"`) multi-asset wallet. It has no backend, no tests, and no linter. All data is simulated in the browser. It is meant to sit next to sibling projects: "Qatreh/Kariman" (charity, port 3000) and "Amian" (crowdfunding); `PRODUCT_SITES` in `src/lib/seed.ts` points to them.
+"Kif" (کیف) / "Amin" (امین): a **frontend-only demo** of a Persian (RTL, `lang="fa"`) multi-asset wallet. It has no backend and no tests yet. All data is simulated in the browser. It is meant to sit next to sibling projects: "Qatreh/Kariman" (charity, port 3000) and "Amian" (crowdfunding); `PRODUCT_SITES` in `src/lib/seed.ts` points to them.
 
 The parent folder (`amin/`) holds this `client/` app and the `backend/` API. Nothing is wired between them yet, and `WalletApi` in `store.tsx` is where a backend would plug in. The planned backend is NestJS (Fastify, Postgres, double-entry ledger, integer money amounts), exposed through an OpenAPI contract; see `../FRONTEND_AUDIT_PLAN.md` for the decisions and the list of client logic that must move server-side. Imports use the `@/*` alias for `src/*`.
 
@@ -16,10 +16,13 @@ This Next.js (16.x) and React (19.x) differ from older versions. Read the releva
 npm run dev         # next dev -p 3100  (start-dev.bat does this on Windows and opens the browser)
 npm run build       # next build
 npm run start       # next start -p 3100
-npm run typecheck   # tsc --noEmit  — the only static check available
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint (flat config, eslint-config-next + typescript-eslint strict + jsx-a11y)
 ```
 
-There is no test runner or linter, so there is no single-test command. Use `npm run typecheck` to verify changes. `next.config.ts` pins `turbopack.root` to this folder so the sibling Qatreh project's lockfile isn't picked up.
+This package is an npm workspace (name `kif`): install and run the full gate from the repo root (`npm run typecheck && npm run lint && npm test && npm run build`). There is no client test runner yet (Vitest arrives in a later phase). `next.config.ts` pins `turbopack.root` and `outputFileTracingRoot` to the repo root, where the single lockfile lives.
+
+Lint: the legacy code violates several rules (non-null assertions, React Compiler rules such as `react-hooks/use-memo` and `set-state-in-effect`, some `jsx-a11y` rules). They are `warn` in `eslint.config.mjs` (`legacyWarn`). Don't add new violations, and promote a rule to `error` once its warnings are gone. `tsconfig.json` has `noUncheckedIndexedAccess` on and no `allowJs`.
 
 ## Language and copy
 

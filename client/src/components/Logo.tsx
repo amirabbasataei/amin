@@ -1,5 +1,13 @@
 /** نشان امین: شمسه‌ی هشت‌پر */
-export function Mark({ size = 34, light = false, spin = false }: { size?: number; light?: boolean; spin?: boolean }) {
+export function Mark({
+  size = 34,
+  light = false,
+  spin = false,
+}: {
+  size?: number;
+  light?: boolean;
+  spin?: boolean;
+}) {
   const fg = light ? "#fff" : "var(--color-lapis)";
   const hole = light ? "var(--color-lapis)" : "#fff";
   return (

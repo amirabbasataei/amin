@@ -1,0 +1,12 @@
+# Default owner for everything; narrow per area as the team grows.
+* @amirabbasataei
+
+# Security-sensitive paths (FRONTEND_AUDIT_PLAN.md Phase 0)
+/.github/ @amirabbasataei
+/backend/migrations/ @amirabbasataei
+/backend/src/ledger/ @amirabbasataei
+/client/next.config.ts @amirabbasataei
+/client/src/proxy.ts @amirabbasataei
+/client/src/lib/api/ @amirabbasataei
+/client/src/features/auth/ @amirabbasataei
+

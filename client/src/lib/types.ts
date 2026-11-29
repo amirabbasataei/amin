@@ -4,7 +4,8 @@
  * بعداً به آدرس بلاکچینی نگاشت شود (chainAddresses).
  */
 export type ProductId = "kif" | "amian" | "qatreh" | "gold";
-export type AssetKind = "rial" | "usd" | "amian" | "qatreh" | "gold" | "fund" | "crypto" | "collateral" | "stable";
+export type AssetKind =
+  "rial" | "usd" | "amian" | "qatreh" | "gold" | "fund" | "crypto" | "collateral" | "stable";
 export type BalanceState = "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
 export type PocketType = "system" | "goal" | "org";
 export type KycLevel = 1 | 2 | 3;
@@ -60,8 +61,20 @@ export interface Holding {
 }
 
 export type TxType =
-  | "topup" | "withdraw" | "invest" | "donate" | "waqf" | "profit" | "move"
-  | "convert" | "gold_buy" | "gold_sell" | "migration" | "refund" | "qr" | "gift";
+  | "topup"
+  | "withdraw"
+  | "invest"
+  | "donate"
+  | "waqf"
+  | "profit"
+  | "move"
+  | "convert"
+  | "gold_buy"
+  | "gold_sell"
+  | "migration"
+  | "refund"
+  | "qr"
+  | "gift";
 export type TxStatus = "done" | "pending" | "failed" | "returned";
 
 export interface Tx {
@@ -108,7 +121,7 @@ export interface Notice {
 }
 
 export type MigrationStage =
-  | "intro" | "linked" | "display" | "scheduled" | "moving" | "rolledback" | "verify" | "done";
+  "intro" | "linked" | "display" | "scheduled" | "moving" | "rolledback" | "verify" | "done";
 
 export interface Scenario {
   gateway: "ok" | "pending" | "fail";

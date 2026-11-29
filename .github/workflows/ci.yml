@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Integration tests wipe DATABASE_URL_TEST; it must end in _test.
+  DATABASE_URL: postgres://amin:amin@localhost:5432/amin
+  DATABASE_URL_TEST: postgres://amin:amin@localhost:5432/amin_test
+  REDIS_URL: redis://localhost:6379
+  CLIENT_ORIGIN: http://localhost:3100
+  COOKIE_SECRET: ci-only-cookie-secret-ci-only-cookie-secret
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: amin
+          POSTGRES_PASSWORD: amin
+          POSTGRES_DB: amin
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U amin"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Create test database
+        run: PGPASSWORD=amin psql -h localhost -U amin -d amin -c "CREATE DATABASE amin_test"
+      - name: Migrate
+        run: npm run migrate -w amin-backend
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  duplication:
+    # Warning only for now (DEVELOPMENT_PLAN.md Phase 0); becomes a gate in Phase 2.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npx --yes jscpd@4 --min-tokens 70 --reporters console --ignore "**/node_modules/**,**/.next/**,**/dist/**,**/*.sql" client/src backend/src

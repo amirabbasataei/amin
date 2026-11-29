@@ -1,0 +1,23 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":pinAllExceptPeerDependencies", "group:monorepos"],
+  "timezone": "Asia/Tehran",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 5,
+  "baseBranches": ["dev"],
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchDepTypes": ["devDependencies"],
+      "groupName": "dev dependencies (minor/patch)"
+    },
+    {
+      "matchPackageNames": ["next", "react", "react-dom", "@nestjs/**"],
+      "dependencyDashboardApproval": true,
+      "matchUpdateTypes": ["major"]
+    },
+    { "matchPackageNames": ["node", "@types/node"], "enabled": false }
+  ],
+  "vulnerabilityAlerts": { "labels": ["security"], "schedule": ["at any time"] }
+}

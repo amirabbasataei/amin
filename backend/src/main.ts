@@ -9,7 +9,10 @@ import { loadEnv } from "./config/env";
 
 async function bootstrap() {
   const env = loadEnv();
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter({ trustProxy: true }));
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter({ trustProxy: true }),
+  );
 
   await app.register(helmet);
   await app.register(cookie, { secret: env.COOKIE_SECRET });

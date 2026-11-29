@@ -14,10 +14,14 @@ async function main() {
       "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
     );
     const done = new Set(
-      (await client.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((r) => r.name),
+      (await client.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map(
+        (r) => r.name,
+      ),
     );
     const dir = join(__dirname, "..", "migrations");
-    const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+    const files = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
 
     for (const file of files) {
       if (done.has(file)) continue;

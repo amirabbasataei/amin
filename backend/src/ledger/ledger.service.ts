@@ -51,7 +51,9 @@ export class LedgerService {
         const row = existing.rows[0];
         if (!row) throw new Error("Idempotency row vanished");
         if (row.request_hash !== hash) {
-          throw new IdempotencyConflictError("Idempotency key was already used with a different request");
+          throw new IdempotencyConflictError(
+            "Idempotency key was already used with a different request",
+          );
         }
         return { transactionId: row.id, replayed: true };
       }
@@ -63,7 +65,8 @@ export class LedgerService {
         "SELECT id, asset_id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE",
         [ids],
       );
-      if (locked.rowCount !== ids.length) throw new UnknownAccountError("One or more accounts do not exist");
+      if (locked.rowCount !== ids.length)
+        throw new UnknownAccountError("One or more accounts do not exist");
       assertBalanced(input.entries, new Map(locked.rows.map((r) => [r.id, r.asset_id])));
 
       for (const e of input.entries) {

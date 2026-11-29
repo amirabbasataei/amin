@@ -1,5 +1,9 @@
 const n0 = new Intl.NumberFormat("fa-IR");
-const dateF = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "long", day: "numeric" });
+const dateF = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
 const timeF = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
 
 export const fa = (n: number, maxDecimals = 0) =>
@@ -30,10 +34,20 @@ export function tomanHint(r: number): string {
   return `${fa(t)} تومان`;
 }
 
-export const daysUntil = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 864e5));
+export const daysUntil = (iso: string) =>
+  Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 864e5));
 
 export const pocketColor = (type: string, product: string) =>
-  type === "goal" ? "var(--color-goal)" : ({ kif: "var(--color-lapis-deep)", amian: "var(--color-amian)", qatreh: "var(--color-qatreh)", gold: "var(--color-gold)" } as Record<string, string>)[product];
+  type === "goal"
+    ? "var(--color-goal)"
+    : (
+        {
+          kif: "var(--color-lapis-deep)",
+          amian: "var(--color-amian)",
+          qatreh: "var(--color-qatreh)",
+          gold: "var(--color-gold)",
+        } as Record<string, string>
+      )[product];
 
 /** رنگ‌های جیب: هر دو سر طیف با متن سفید خوانا هستند */
 export const POCKET_COLORS: Record<string, { from: string; to: string; name: string }> = {

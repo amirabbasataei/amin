@@ -1,0 +1,14 @@
+{
+  "name": "@amin/fa-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Placeholder workspace; populated in a later phase (see DEVELOPMENT_PLAN.md)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -33,8 +33,16 @@ d("LedgerService (postgres)", () => {
     return r.rows[0]!.id;
   }
   const balance = async (id: string) =>
-    BigInt((await pool.query<{ balance: string }>("SELECT balance FROM accounts WHERE id=$1", [id])).rows[0]!.balance);
-  const transfer = (from: string, to: string, amount: bigint, idempotencyKey = key()): PostInput => ({
+    BigInt(
+      (await pool.query<{ balance: string }>("SELECT balance FROM accounts WHERE id=$1", [id]))
+        .rows[0]!.balance,
+    );
+  const transfer = (
+    from: string,
+    to: string,
+    amount: bigint,
+    idempotencyKey = key(),
+  ): PostInput => ({
     idempotencyKey,
     type: "move",
     entries: [
@@ -50,11 +58,14 @@ d("LedgerService (postgres)", () => {
   }
 
   beforeAll(async () => {
-    if (!/_test$/.test(new URL(url!).pathname.slice(1))) throw new Error("DATABASE_URL_TEST must point at a *_test database");
+    if (!/_test$/.test(new URL(url!).pathname.slice(1)))
+      throw new Error("DATABASE_URL_TEST must point at a *_test database");
     pool = new Pool({ connectionString: url, max: 20 });
     await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
     const dir = join(__dirname, "..", "..", "migrations");
-    for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
+    for (const f of readdirSync(dir)
+      .filter((x) => x.endsWith(".sql"))
+      .sort()) {
       await pool.query(readFileSync(join(dir, f), "utf8"));
     }
     ledger = new LedgerService(pool);
@@ -88,7 +99,9 @@ d("LedgerService (postgres)", () => {
     const b = await account("rial");
     const k = "conflict-" + key();
     await ledger.post(transfer(a, b, 100n, k));
-    await expect(ledger.post(transfer(a, b, 200n, k))).rejects.toBeInstanceOf(IdempotencyConflictError);
+    await expect(ledger.post(transfer(a, b, 200n, k))).rejects.toBeInstanceOf(
+      IdempotencyConflictError,
+    );
     expect(await balance(a)).toBe(900n);
   });
 
@@ -96,10 +109,14 @@ d("LedgerService (postgres)", () => {
     const a = await funded("rial", 50n);
     const b = await account("rial");
     const k = "overdraft-" + key();
-    await expect(ledger.post(transfer(a, b, 51n, k))).rejects.toBeInstanceOf(InsufficientFundsError);
+    await expect(ledger.post(transfer(a, b, 51n, k))).rejects.toBeInstanceOf(
+      InsufficientFundsError,
+    );
     expect(await balance(a)).toBe(50n);
     expect(await balance(b)).toBe(0n);
-    const rows = await pool.query("SELECT 1 FROM ledger_transactions WHERE idempotency_key=$1", [k]);
+    const rows = await pool.query("SELECT 1 FROM ledger_transactions WHERE idempotency_key=$1", [
+      k,
+    ]);
     expect(rows.rowCount).toBe(0);
   });
 
@@ -116,7 +133,9 @@ d("LedgerService (postgres)", () => {
   it("survives opposing concurrent transfers without deadlock and conserves money", async () => {
     const a = await funded("rial", 10_000n);
     const b = await funded("rial", 10_000n);
-    const jobs = Array.from({ length: 40 }, (_, i) => (i % 2 ? ledger.post(transfer(a, b, 7n)) : ledger.post(transfer(b, a, 11n))));
+    const jobs = Array.from({ length: 40 }, (_, i) =>
+      i % 2 ? ledger.post(transfer(a, b, 7n)) : ledger.post(transfer(b, a, 11n)),
+    );
     await Promise.all(jobs);
     expect((await balance(a)) + (await balance(b))).toBe(20_000n);
   });
@@ -130,7 +149,10 @@ d("LedgerService (postgres)", () => {
         "INSERT INTO ledger_transactions (idempotency_key, request_hash, type) VALUES ($1,'h','t') RETURNING id",
         [key()],
       );
-      await client.query("INSERT INTO ledger_entries (transaction_id, account_id, amount) VALUES ($1,$2,5)", [tx.rows[0]!.id, a]);
+      await client.query(
+        "INSERT INTO ledger_entries (transaction_id, account_id, amount) VALUES ($1,$2,5)",
+        [tx.rows[0]!.id, a],
+      );
       await expect(client.query("COMMIT")).rejects.toThrow(/not balanced/);
     } finally {
       await client.query("ROLLBACK").catch(() => undefined);
@@ -141,7 +163,9 @@ d("LedgerService (postgres)", () => {
   it("keeps ledger rows append-only", async () => {
     const a = await funded("rial", 10n);
     expect(a).toBeTruthy();
-    await expect(pool.query("UPDATE ledger_entries SET amount = amount + 1")).rejects.toThrow(/append-only/);
+    await expect(pool.query("UPDATE ledger_entries SET amount = amount + 1")).rejects.toThrow(
+      /append-only/,
+    );
     await expect(pool.query("DELETE FROM ledger_transactions")).rejects.toThrow(/append-only/);
   });
 });

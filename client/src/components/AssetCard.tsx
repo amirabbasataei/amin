@@ -7,7 +7,10 @@ import { asset } from "@/lib/seed";
 import { valueOf } from "@/lib/store";
 import type { WalletState } from "@/lib/types";
 
-export const ASSET_STYLE: Record<string, { from: string; to: string; art: (size: number) => ReactNode }> = {
+export const ASSET_STYLE: Record<
+  string,
+  { from: string; to: string; art: (size: number) => ReactNode }
+> = {
   rial: { from: "#0d1b66", to: "#2f4bd0", art: (x) => <CoinStack size={x} /> },
   usd: { from: "#0c3f28", to: "#1f8a58", art: (x) => <Banknotes size={x} /> },
   gold: { from: "#2a1c05", to: "#7a5310", art: (x) => <GoldBars size={x} /> },
@@ -21,18 +24,37 @@ export const ASSET_GROUPS = [
   { key: "crypto", label: "رمزارز", unit: "ریال ارزش کل", dec: 0 },
 ] as const;
 export type AssetKey = (typeof ASSET_GROUPS)[number]["key"];
-export type Group = { key: AssetKey; label: string; unit: string; dec: number; amount: number; rial: number };
+export type Group = {
+  key: AssetKey;
+  label: string;
+  unit: string;
+  dec: number;
+  amount: number;
+  rial: number;
+};
 
 /** دارایی‌ها همان موجودی کیف اصلی‌اند؛ پول داخل جیب‌ها جدا شمرده می‌شود */
 export function assetGroups(state: WalletState): Group[] {
   return ASSET_GROUPS.map((g) => {
-    const hs = state.holdings.filter((h) => h.pocketId === "main" && asset(h.assetId).kind === g.key);
+    const hs = state.holdings.filter(
+      (h) => h.pocketId === "main" && asset(h.assetId).kind === g.key,
+    );
     const rial = hs.reduce((a, h) => a + valueOf(h), 0);
     return { ...g, amount: g.key === "crypto" ? rial : hs.reduce((a, h) => a + h.amount, 0), rial };
   });
 }
 
-export default function AssetCard({ g, hide = false, big = false, link = true }: { g: Group; hide?: boolean; big?: boolean; link?: boolean }) {
+export default function AssetCard({
+  g,
+  hide = false,
+  big = false,
+  link = true,
+}: {
+  g: Group;
+  hide?: boolean;
+  big?: boolean;
+  link?: boolean;
+}) {
   const st = ASSET_STYLE[g.key];
   const tilt = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType !== "mouse" || e.buttons) return;
@@ -40,23 +62,46 @@ export default function AssetCard({ g, hide = false, big = false, link = true }:
     e.currentTarget.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 14}deg`);
     e.currentTarget.style.setProperty("--rx", `${((e.clientY - r.top) / r.height - 0.5) * -14}deg`);
   };
-  const reset = (e: React.PointerEvent<HTMLElement>) => { e.currentTarget.style.setProperty("--ry", "0deg"); e.currentTarget.style.setProperty("--rx", "0deg"); };
+  const reset = (e: React.PointerEvent<HTMLElement>) => {
+    e.currentTarget.style.setProperty("--ry", "0deg");
+    e.currentTarget.style.setProperty("--rx", "0deg");
+  };
   const body = (
     <>
       <span className="relative flex items-center gap-2">
         <Chip />
         <span className={`truncate font-bold ${big ? "text-xl" : "text-[17px]"}`}>{g.label}</span>
       </span>
-      <span className="acard-art" aria-hidden>{st.art(big ? 150 : 118)}</span>
+      <span className="acard-art" aria-hidden>
+        {st.art(big ? 150 : 118)}
+      </span>
       <span className="relative">
-        <span className={`block font-black leading-tight ${big ? "text-[34px]" : "text-[25px]"}`}>{hide ? "••••" : fa(g.amount, g.dec)}</span>
+        <span className={`block font-black leading-tight ${big ? "text-[34px]" : "text-[25px]"}`}>
+          {hide ? "••••" : fa(g.amount, g.dec)}
+        </span>
         <span className="block text-[13px] text-white/80">{g.unit}</span>
       </span>
     </>
   );
-  const style = { background: `linear-gradient(135deg, ${st.to}, ${st.from})`, "--shadow": st.from } as CSSProperties;
+  const style = {
+    background: `linear-gradient(135deg, ${st.to}, ${st.from})`,
+    "--shadow": st.from,
+  } as CSSProperties;
   const cls = `acard ${big ? "acard-big" : ""}`;
-  return link
-    ? <Link href={`/assets/${g.key}`} draggable={false} onPointerMove={tilt} onPointerLeave={reset} className={cls} style={style}>{body}</Link>
-    : <div onPointerMove={tilt} onPointerLeave={reset} className={cls} style={style}>{body}</div>;
+  return link ? (
+    <Link
+      href={`/assets/${g.key}`}
+      draggable={false}
+      onPointerMove={tilt}
+      onPointerLeave={reset}
+      className={cls}
+      style={style}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div onPointerMove={tilt} onPointerLeave={reset} className={cls} style={style}>
+      {body}
+    </div>
+  );
 }

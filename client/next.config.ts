@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+// The repo is an npm workspace: the single lockfile lives at the repo root, so Turbopack's root
+// (and file tracing) must be the repo root, not this folder.
+const workspaceRoot = path.resolve(import.meta.dirname, "..");
+
 const nextConfig: NextConfig = {
-  // پوشه‌ی کیف کنار قطره است؛ ریشه صریح تعیین می‌شود تا lockfile قطره اشتباه گرفته نشود
-  turbopack: { root: path.resolve(".") },
+  turbopack: { root: workspaceRoot },
+  outputFileTracingRoot: workspaceRoot,
 };
 
 export default nextConfig;

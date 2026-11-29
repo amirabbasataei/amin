@@ -9,7 +9,11 @@ export default function Assets() {
     <Page wide>
       <PageHead title="دارایی‌ها" back="/home" />
       <ul className="stagger grid gap-5 sm:grid-cols-2">
-        {assetGroups(state).map((g) => <li key={g.key}><AssetCard g={g} /></li>)}
+        {assetGroups(state).map((g) => (
+          <li key={g.key}>
+            <AssetCard g={g} />
+          </li>
+        ))}
       </ul>
     </Page>
   );

@@ -1,7 +1,21 @@
 "use client";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AmountInput, Blocker, Button, Empty, Invoice, LinkBtn, Page, PageHead, Receipt, Sheet, SourcePicker, useDefaultSource, useQueryParam } from "@/components/ui";
+import {
+  AmountInput,
+  Blocker,
+  Button,
+  Empty,
+  Invoice,
+  LinkBtn,
+  Page,
+  PageHead,
+  Receipt,
+  Sheet,
+  SourcePicker,
+  useDefaultSource,
+  useQueryParam,
+} from "@/components/ui";
 import { check, isPocketLocked, newKey, useWallet, type Result } from "@/lib/store";
 import { CONVERT_FEE_PCT, asset } from "@/lib/seed";
 import { date, fa, parseAmount, rial } from "@/lib/format";
@@ -16,15 +30,34 @@ export default function PocketMove() {
   const [step, setStep] = useState<"form" | "review">("form");
   const [res, setRes] = useState<Result | null>(null);
   const p = w.state.pockets.find((x) => x.id === id);
-  if (!p) return <Page><Empty title="این جیب پیدا نشد." action={<LinkBtn href="/pockets">همه‌ی جیب‌ها</LinkBtn>} /></Page>;
-  const fundHolding = w.state.holdings.find((h) => h.pocketId === p.id && asset(h.assetId).kind === "fund");
-  const fundAsset = fundHolding ? asset(fundHolding.assetId) : p.id === "fgold" ? asset("fund-gold") : p.id === "ffixed" ? asset("fund-fixed") : p.id === "finfl" ? asset("fund-infl") : null;
+  if (!p)
+    return (
+      <Page>
+        <Empty title="این جیب پیدا نشد." action={<LinkBtn href="/pockets">همه‌ی جیب‌ها</LinkBtn>} />
+      </Page>
+    );
+  const fundHolding = w.state.holdings.find(
+    (h) => h.pocketId === p.id && asset(h.assetId).kind === "fund",
+  );
+  const fundAsset = fundHolding
+    ? asset(fundHolding.assetId)
+    : p.id === "fgold"
+      ? asset("fund-gold")
+      : p.id === "ffixed"
+        ? asset("fund-fixed")
+        : p.id === "finfl"
+          ? asset("fund-infl")
+          : null;
   const isFund = !!fundAsset;
   const n = parseAmount(v);
   const title = `${mode === "in" ? "واریز به" : "برداشت از"} ${p.name}`;
   const locked = isPocketLocked(w.state, p.id);
 
-  const outHolding = isFund ? fundHolding : w.state.holdings.find((h) => h.pocketId === p.id && h.assetId === "rial" && h.state === "free");
+  const outHolding = isFund
+    ? fundHolding
+    : w.state.holdings.find(
+        (h) => h.pocketId === p.id && h.assetId === "rial" && h.state === "free",
+      );
   const from = mode === "in" ? w.state.holdings.find((h) => h.id === source) : outHolding;
   const unit = mode === "out" && isFund ? fundAsset!.unit : "ریال";
   const dec = mode === "out" && isFund ? 0 : 0;
@@ -33,30 +66,109 @@ export default function PocketMove() {
   const fee = isFund ? Math.round((gross * CONVERT_FEE_PCT) / 100) : 0;
   const c = check(w.state, { op: "move", holding: from, amountRial: gross });
 
-  if (res?.ok) return <Page><PageHead title={title} /><Receipt tx={res.tx} heading="انجام شد" note={res.tx.calc} /></Page>;
-  if (mode === "out" && locked) return <Page><PageHead title={title} back={`/pockets/${p.id}`} /><Blocker block={{ ok: false, kind: "rule", title: "این جیب قفل است", where: "پول شما امن در همین جیب است.", what: `این جیب را تا ${date(p.lockedUntil!)} قفل کرده‌اید.`, next: "بعد از این تاریخ برداشت آزاد می‌شود. واریز همچنان ممکن است." }} /></Page>;
+  if (res?.ok)
+    return (
+      <Page>
+        <PageHead title={title} />
+        <Receipt tx={res.tx} heading="انجام شد" note={res.tx.calc} />
+      </Page>
+    );
+  if (mode === "out" && locked)
+    return (
+      <Page>
+        <PageHead title={title} back={`/pockets/${p.id}`} />
+        <Blocker
+          block={{
+            ok: false,
+            kind: "rule",
+            title: "این جیب قفل است",
+            where: "پول شما امن در همین جیب است.",
+            what: `این جیب را تا ${date(p.lockedUntil!)} قفل کرده‌اید.`,
+            next: "بعد از این تاریخ برداشت آزاد می‌شود. واریز همچنان ممکن است.",
+          }}
+        />
+      </Page>
+    );
 
   const confirm = () => {
-    if (isFund) setRes(mode === "in" ? w.convert(key, source, fundAsset!.id, n, p.id) : w.convert(key, outHolding!.id, "rial", n, "main"));
-    else setRes(mode === "in" ? w.move(key, source, p.id, n) : w.move(key, outHolding!.id, "main", n));
+    if (isFund)
+      setRes(
+        mode === "in"
+          ? w.convert(key, source, fundAsset!.id, n, p.id)
+          : w.convert(key, outHolding!.id, "rial", n, "main"),
+      );
+    else
+      setRes(mode === "in" ? w.move(key, source, p.id, n) : w.move(key, outHolding!.id, "main", n));
   };
 
   return (
     <Page>
-      <PageHead title={title} sub={isFund ? (mode === "in" ? `با ریال، واحد ${p.name} خریده می‌شود.` : "واحدها ابطال می‌شوند و ریالش به کیف اصلی می‌آید.") : mode === "in" ? "از کیف اصلی یا جیب دیگر." : "به کیف اصلی برمی‌گردد."} back={`/pockets/${p.id}`} />
+      <PageHead
+        title={title}
+        sub={
+          isFund
+            ? mode === "in"
+              ? `با ریال، واحد ${p.name} خریده می‌شود.`
+              : "واحدها ابطال می‌شوند و ریالش به کیف اصلی می‌آید."
+            : mode === "in"
+              ? "از کیف اصلی یا جیب دیگر."
+              : "به کیف اصلی برمی‌گردد."
+        }
+        back={`/pockets/${p.id}`}
+      />
       {step === "form" ? (
         <Sheet>
-          {mode === "in" && <div className="mb-4"><span className="mb-1.5 block text-sm font-semibold">از</span><SourcePicker value={source} onChange={setSource} /></div>}
-          <AmountInput value={v} onChange={setV} unit={unit} decimals={dec} quick={avail > 0 ? [{ label: "همه", v: avail }] : undefined} />
-          <p className="mb-4 text-center text-sm text-muted">قابل استفاده: {fa(avail)} {unit}{isFund && n > 0 && <><br />{mode === "in" ? `حدود ${fa((n - fee) / fundAsset!.priceRial)} واحد` : `حدود ${rial(gross - fee)}`}</>}</p>
-          <Button className="w-full" disabled={n <= 0 || n > avail} onClick={() => setStep("review")}>ادامه</Button>
+          {mode === "in" && (
+            <div className="mb-4">
+              <span className="mb-1.5 block text-sm font-semibold">از</span>
+              <SourcePicker value={source} onChange={setSource} />
+            </div>
+          )}
+          <AmountInput
+            value={v}
+            onChange={setV}
+            unit={unit}
+            decimals={dec}
+            quick={avail > 0 ? [{ label: "همه", v: avail }] : undefined}
+          />
+          <p className="mb-4 text-center text-sm text-muted">
+            قابل استفاده: {fa(avail)} {unit}
+            {isFund && n > 0 && (
+              <>
+                <br />
+                {mode === "in"
+                  ? `حدود ${fa((n - fee) / fundAsset!.priceRial)} واحد`
+                  : `حدود ${rial(gross - fee)}`}
+              </>
+            )}
+          </p>
+          <Button
+            className="w-full"
+            disabled={n <= 0 || n > avail}
+            onClick={() => setStep("review")}
+          >
+            ادامه
+          </Button>
         </Sheet>
-      ) : !c.ok ? <Blocker block={c} onBack={() => setStep("form")} /> : (
-        <Invoice title="پیش از تأیید" rows={[
-          { k: "مبلغ", v: `${fa(n)} ${unit}`, strong: true },
-          ...(isFund ? [{ k: "ارزش هر واحد (نمونه)", v: rial(fundAsset!.priceRial) }, { k: `کارمزد (${fa(CONVERT_FEE_PCT, 1)}٪)`, v: rial(fee) }] : [{ k: "کارمزد", v: "رایگان" }]),
-          { k: mode === "in" ? "به" : "به", v: mode === "in" ? p.name : "کیف اصلی" },
-        ]} confirm="تأیید" onConfirm={confirm} onBack={() => setStep("form")} />
+      ) : !c.ok ? (
+        <Blocker block={c} onBack={() => setStep("form")} />
+      ) : (
+        <Invoice
+          title="پیش از تأیید"
+          rows={[
+            { k: "مبلغ", v: `${fa(n)} ${unit}`, strong: true },
+            ...(isFund
+              ? [
+                  { k: "ارزش هر واحد (نمونه)", v: rial(fundAsset!.priceRial) },
+                  { k: `کارمزد (${fa(CONVERT_FEE_PCT, 1)}٪)`, v: rial(fee) },
+                ]
+              : [{ k: "کارمزد", v: "رایگان" }]),
+            { k: mode === "in" ? "به" : "به", v: mode === "in" ? p.name : "کیف اصلی" },
+          ]}
+          confirm="تأیید"
+          onConfirm={confirm}
+          onBack={() => setStep("form")}
+        />
       )}
     </Page>
   );

@@ -761,7 +761,7 @@ None of these block the phases before the one listed.
 
 | Phase | Title | Track | Status | PR |
 |---|---|---|---|---|
-| 0 | Repo foundations | F | ☐ | |
+| 0 | Repo foundations | F | ☑ | phase/00-foundations |
 | 1 | Client: remove dangerous surface | C | ☐ | |
 | 2 | Client: layout & UI primitives | C | ☐ | |
 | 3 | Client: OperationFlow | C | ☐ | |
@@ -806,3 +806,4 @@ None of these block the phases before the one listed.
 | Date | Phase | Summary | Follow-ups |
 |---|---|---|---|
 | 2026-11-28 | — | Analysis and this plan written. Decisions D1–D12 recorded. | Answer the open questions Q1–Q13 as contracts arrive. |
+| 2026-11-28 | 0 | Repo foundations. Node 26.13.1 was already installed at `C:\Program Files\nodejs` (User PATH only; not in the agent shell, so no install needed). npm workspaces (`client`, `backend`, `packages/contracts`, `packages/fa-kit`), one root lockfile, exact version pins, `.nvmrc` (26) + `engines` (>=24). ESLint flat config + Prettier (one-time reformat of client/backend code, formatting only), `noUncheckedIndexedAccess` on in client, `allowJs` removed. Root `typecheck`/`lint`/`test`/`build` scripts. `.github/workflows/ci.yml` (Postgres 17 + Redis 7 services; format, typecheck, lint, test, build; gitleaks, `npm audit --omit=dev --audit-level=high`, jscpd warning-only), Renovate, CODEOWNERS, root README + CLAUDE.md. Local gate passed: typecheck, lint (0 errors), 20/20 tests, build, audit 0 vulns. **D5 / BullMQ spike:** Memurai not installed (can't be installed on this Windows Server; production is Linux). Spike script `backend/scripts/spike-bullmq.ts` is written but **not run**; result pending from the developer's Ubuntu machine (`npm run spike:bullmq -w amin-backend`). Record the outcome here; if it fails, open the D5 fallback. **Lint debt (set to warn, fix in Phases 1-3):** client 85 warnings: 44 `no-non-null-assertion`, 12 `react-hooks/use-memo` (operation pages), 10 `react-hooks/set-state-in-effect`, 6 `react-hooks/static-components` (Art3D), 1 `react-hooks/purity` (migration page), 1 `no-unused-vars` (topup), 10 `jsx-a11y` (DemoPanel, Shell, AutoSettings, login autofocus). Backend 5 `no-non-null-assertion` (ledger.service.ts, ledger int spec). | Run the BullMQ spike on Ubuntu and log it. Confirm CI green on the PR. Install the Renovate app. Decide the local Redis story before Phase 4. |

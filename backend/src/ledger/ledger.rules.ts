@@ -31,11 +31,14 @@ export class UnknownAccountError extends Error {
  * no account twice. Throws UnbalancedTransactionError.
  */
 export function assertWellFormed(entries: PostEntry[]): void {
-  if (entries.length < 2) throw new UnbalancedTransactionError("A transaction needs at least two entries");
+  if (entries.length < 2)
+    throw new UnbalancedTransactionError("A transaction needs at least two entries");
   const seen = new Set<string>();
   for (const e of entries) {
-    if (e.amount === 0n) throw new UnbalancedTransactionError("Zero-amount entries are not allowed");
-    if (seen.has(e.accountId)) throw new UnbalancedTransactionError("An account may appear only once per transaction");
+    if (e.amount === 0n)
+      throw new UnbalancedTransactionError("Zero-amount entries are not allowed");
+    if (seen.has(e.accountId))
+      throw new UnbalancedTransactionError("An account may appear only once per transaction");
     seen.add(e.accountId);
   }
 }
@@ -45,7 +48,8 @@ export function assertBalanced(entries: PostEntry[], assetOf: ReadonlyMap<string
   const sums = new Map<string, bigint>();
   for (const e of entries) {
     const asset = assetOf.get(e.accountId);
-    if (asset === undefined) throw new UnbalancedTransactionError(`No asset for account ${e.accountId}`);
+    if (asset === undefined)
+      throw new UnbalancedTransactionError(`No asset for account ${e.accountId}`);
     sums.set(asset, (sums.get(asset) ?? 0n) + e.amount);
   }
   for (const [asset, sum] of sums) {

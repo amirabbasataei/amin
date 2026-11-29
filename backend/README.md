@@ -4,12 +4,11 @@ NestJS (Fastify adapter) + Postgres. Design decisions and the list of client log
 
 ## Setup
 
-Requires Node 22+ and Postgres 17. Redis isn't used yet. On Mac/Linux, `docker compose up -d` starts both; on Windows Server, install Postgres natively (Docker isn't practical there). Create two databases, `amin` and `amin_test`, and put both URLs in `.env`.
+Requires Node 24+ (see `../.nvmrc`) and Postgres 17. This package is an npm workspace: run `npm install` once at the repo root (see `../README.md`). Redis (Memurai on Windows) is needed for `REDIS_URL` and the BullMQ spike (`npm run spike:bullmq`), but not by the app yet. On Mac/Linux, `docker compose up -d` starts both; on Windows Server, install Postgres natively (Docker isn't practical there). Create two databases, `amin` and `amin_test`, and put both URLs in `.env`.
 
 ```
 cp .env.example .env
 docker compose up -d   # optional, skip if Postgres is installed natively
-npm install
 npm run migrate
 npm run start:dev      # http://localhost:4000/health
 npm test               # unit tests, plus ledger integration tests when DATABASE_URL_TEST is set

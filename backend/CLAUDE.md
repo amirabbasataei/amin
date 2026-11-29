@@ -19,8 +19,10 @@ NestJS 11 (Fastify) + Postgres 17 for the Amin/Kif wallet. Setup and layout are 
 ## Verify before calling a change done
 
 ```
-npm run typecheck && npm test && npm run build
+npm run typecheck && npm run lint && npm test && npm run build
 ```
+
+This is an npm workspace (name `amin-backend`): the lockfile is at the repo root, and the full gate runs from the root. `no-non-null-assertion` is `warn` (5 legacy uses); don't add more.
 
 Add a test for any ledger or rules change; the integration tests are the real check for locking and idempotency.
 

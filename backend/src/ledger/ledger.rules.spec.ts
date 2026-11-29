@@ -24,7 +24,9 @@ describe("parseMinor", () => {
 
 describe("assertWellFormed", () => {
   it("rejects a single entry, zero amounts and duplicate accounts", () => {
-    expect(() => assertWellFormed([{ accountId: "a", amount: 1n }])).toThrow(UnbalancedTransactionError);
+    expect(() => assertWellFormed([{ accountId: "a", amount: 1n }])).toThrow(
+      UnbalancedTransactionError,
+    );
     expect(() =>
       assertWellFormed([
         { accountId: "a", amount: 0n },
@@ -80,7 +82,13 @@ describe("requestHash", () => {
     expect(requestHash(base)).toBe(requestHash({ ...base, entries: [...base.entries].reverse() }));
   });
   it("changes when an amount changes", () => {
-    const other = { ...base, entries: [{ accountId: "a", amount: -6n }, { accountId: "b", amount: 6n }] };
+    const other = {
+      ...base,
+      entries: [
+        { accountId: "a", amount: -6n },
+        { accountId: "b", amount: 6n },
+      ],
+    };
     expect(requestHash(other)).not.toBe(requestHash(base));
   });
 });
