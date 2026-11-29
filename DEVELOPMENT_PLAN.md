@@ -1,4 +1,4 @@
-# Amin (Kif) Development Plan
+﻿# Amin (Kif) Development Plan
 
 > **How to use this file.** The plan is split into phases, and each phase fits in one Claude Code session.
 > At the start of a session, read this file, the root `CLAUDE.md`, the `CLAUDE.md` of every package the phase touches, and
@@ -762,7 +762,7 @@ None of these block the phases before the one listed.
 | Phase | Title | Track | Status | Commit |
 |---|---|---|---|---|
 | 0 | Repo foundations | F | ☑ | 49f38b4 |
-| 1 | Client: remove dangerous surface | C | ☑ | HASH |
+| 1 | Client: remove dangerous surface | C | ☑ | 2701104 |
 | 2 | Client: layout & UI primitives | C | ☐ | |
 | 3 | Client: OperationFlow | C | ☐ | |
 | 4 | Backend platform | B | ☐ | |
