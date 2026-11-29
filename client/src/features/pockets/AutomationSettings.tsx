@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   AmountInput,
   Banner,
@@ -14,7 +14,8 @@ import {
 } from "@/components/ui";
 import { date, fa, parseAmount, rial } from "@/lib/format";
 import { PLANS } from "@/lib/seed";
-import { newKey, useWallet } from "@/lib/store";
+import { newIdempotencyKey } from "@/lib/idempotency";
+import { useWallet } from "@/lib/store";
 import { usePocketName } from "@/features/wallet/selectors";
 
 const steps = [
@@ -28,7 +29,6 @@ const pillAction = "press rounded-full px-4 py-1.5 font-semibold";
 export default function AutomationSettings() {
   const w = useWallet();
   const s = w.state;
-  const key = useMemo(newKey, []);
   const pName = usePocketName();
   const targets = s.pockets.filter((p) => p.type === "goal");
   const [adding, setAdding] = useState<null | "pocket" | "payment">(null);
@@ -134,7 +134,9 @@ export default function AutomationSettings() {
               variant="ghost"
               className="mt-3 w-full"
               onClick={() => {
-                w.splitNow(key, claim.id);
+                // One key per click: a key shared by the component would turn every split after
+                // the first into a replay of the first one.
+                w.splitNow(newIdempotencyKey(), claim.id);
                 setMsg(`${rial(claim.amount)} سود بین جیب‌ها تقسیم شد.`);
               }}
             >

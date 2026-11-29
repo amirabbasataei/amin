@@ -6,12 +6,12 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 import prettier from "eslint-config-prettier";
 
 // Rules below are "warn" because the existing code still violates them. They are fixed (and
-// promoted to "error") as the code is rewritten: the jsx-a11y rules were promoted in Phase 2.
+// promoted to "error") as the code is rewritten: the jsx-a11y rules were promoted in Phase 2 and
+// react-hooks/use-memo in Phase 3.
 // Remaining counts are recorded in the DEVELOPMENT_PLAN.md session log.
 const legacyWarn = {
   "@typescript-eslint/no-non-null-assertion": "warn",
   "@typescript-eslint/no-unused-vars": "warn",
-  "react-hooks/use-memo": "warn",
   "react-hooks/set-state-in-effect": "warn",
   "react-hooks/purity": "warn",
   "react-hooks/static-components": "warn",
@@ -39,7 +39,14 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   ...tseslint.configs.strict.map((c) => ({ ...c, files: ["**/*.{ts,tsx}"] })),
-  { rules: { ...jsxA11y.flatConfigs.recommended.rules, ...legacyWarn } },
+  {
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      ...legacyWarn,
+      // Promoted in Phase 3: money operations no longer build keys with useMemo.
+      "react-hooks/use-memo": "error",
+    },
+  },
   { files: ["*.config.{js,mjs,ts}"], rules: { "import/no-anonymous-default-export": "off" } },
 
   // Boundaries (DEVELOPMENT_PLAN.md Phase 2).

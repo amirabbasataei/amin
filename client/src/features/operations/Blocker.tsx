@@ -1,9 +1,11 @@
 import { Button, LinkButton } from "@/components/ui";
+import type { Problem } from "@/lib/problem";
 import { safeHref } from "@/lib/safe-href";
-import type { Block } from "@/lib/store";
+import { problemMessage } from "./problem-messages";
 
 /** قالب ثابت خطا در سفر مشتری: پول کجاست، چه شده، قدم بعدی */
-export function Blocker({ block, onBack }: { block: Block; onBack?: () => void }) {
+export function Blocker({ problem, onBack }: { problem: Problem; onBack?: () => void }) {
+  const block = problemMessage(problem);
   return (
     <div className="sheet-in rounded-3xl bg-sheet p-5" role="alert">
       <h2 className="mb-2 text-xl font-extrabold">{block.title}</h2>

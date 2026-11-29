@@ -1,16 +1,15 @@
 "use client";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { AmountInput, Button, Card, Field, Page, PageHead, Select } from "@/components/ui";
+import { useState } from "react";
+import { AmountInput, Button, Card, Field, Select } from "@/components/ui";
 import { ASSET_GROUPS, type AssetKey } from "@/features/assets/AssetCard";
-import { Blocker } from "@/features/operations/Blocker";
-import { Invoice } from "@/features/operations/Invoice";
-import { Receipt } from "@/features/operations/Receipt";
+import { OperationFlow } from "@/features/operations/OperationFlow";
+import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
 import { fa, parseAmount, rial } from "@/lib/format";
 import { CONVERT_FEE_PCT, asset } from "@/lib/seed";
-import { ASSETS, check, newKey, useWallet, type Result } from "@/lib/store";
+import { ASSETS, check, problemOf, useWallet } from "@/lib/store";
 import { useQueryParam } from "@/lib/use-query-param";
 
 type Mode = "buy" | "sell" | "convert";
@@ -29,20 +28,17 @@ export default function Trade() {
   const { id } = useParams<{ id: AssetKey }>();
   const mode = (useQueryParam("mode") ?? "buy") as Mode;
   const w = useWallet();
-  const key = useMemo(newKey, []);
-  const group = ASSET_GROUPS.find((g) => g.key === id)!;
+  const op = useOperation();
+  const label = ASSET_GROUPS.find((g) => g.key === id)?.label ?? "";
   const ofKind = ASSETS.filter((a) => a.kind === id && a.status === "live");
   const [coin, setCoin] = useState(ofKind[0]?.id ?? "rial");
   const [source, setSource] = useDefaultSource();
   const [v, setV] = useState("");
-  const [step, setStep] = useState<"form" | "review">("form");
-  const [res, setRes] = useState<Result | null>(null);
   const a = asset(coin);
   const targets = a.rules.convertTo.map(asset).filter((x) => x.id !== a.id);
-  const [to, setTo] = useState("");
-  useEffect(() => {
-    if (!targets.some((x) => x.id === to)) setTo(targets[0]?.id ?? "");
-  }, [coin, targets, to]);
+  const [pickedTo, setTo] = useState("");
+  // The chosen target is kept only while the selected asset can still convert to it.
+  const to = targets.some((x) => x.id === pickedTo) ? pickedTo : (targets[0]?.id ?? "");
   const n = parseAmount(v);
 
   const buying = mode === "buy";
@@ -59,23 +55,19 @@ export default function Trade() {
   const got = toAsset.priceRial ? (gross - fee) / toAsset.priceRial : 0;
   const avail = fromHolding?.amount ?? 0;
   const c = check(w.state, {
-    op: "convert",
+    op: "trade",
     holding: fromHolding,
     amountRial: gross,
     available: avail * fromAsset.priceRial,
   });
 
-  if (res?.ok)
-    return (
-      <Page>
-        <PageHead title={titles[mode](group.label)} />
-        <Receipt tx={res.tx} heading="انجام شد" note={res.tx.calc} />
-      </Page>
-    );
   return (
-    <Page>
-      <PageHead title={titles[mode](group.label)} sub={subs[mode]} back={`/assets/${id}`} />
-      {step === "form" ? (
+    <OperationFlow
+      op={op}
+      head={{ title: titles[mode](label), sub: subs[mode], back: `/assets/${id}` }}
+      doneTitle={titles[mode](label)}
+      problem={problemOf(c)}
+      form={() => (
         <Card>
           {id === "crypto" && (
             <Field label="کدام رمزارز">
@@ -131,40 +123,33 @@ export default function Trade() {
               </>
             )}
           </p>
-          <Button
-            className="w-full"
-            disabled={n <= 0 || n > avail || !toAsset}
-            onClick={() => setStep("review")}
-          >
+          <Button className="w-full" disabled={n <= 0 || n > avail} onClick={op.toReview}>
             ادامه
           </Button>
           {n > avail && (
             <p className="mt-2 text-center text-[13px] text-bad">بیشتر از موجودی است.</p>
           )}
         </Card>
-      ) : !c.ok ? (
-        <Blocker block={c} onBack={() => setStep("form")} />
-      ) : (
-        <Invoice
-          title="پیش از تأیید"
-          rows={[
-            { k: "می‌دهید", v: `${fa(n, fromAsset.decimals)} ${fromAsset.unit}` },
-            {
-              k: "نرخ",
-              v:
-                fromAsset.kind === "rial"
-                  ? `هر ${toAsset.unit} ${rial(toAsset.priceRial)}`
-                  : `هر ${fromAsset.unit} ${rial(fromAsset.priceRial)}`,
-            },
-            { k: `کارمزد (${fa(CONVERT_FEE_PCT, 1)}٪)`, v: rial(fee) },
-            { k: "می‌گیرید", v: `${fa(got, toAsset.decimals)} ${toAsset.unit}`, strong: true },
-          ]}
-          terms={["نرخ‌ها نمونه‌اند."]}
-          confirm="تأیید"
-          onConfirm={() => setRes(w.convert(key, fromHolding!.id, toAsset.id, n, "main"))}
-          onBack={() => setStep("form")}
-        />
       )}
-    </Page>
+      invoice={() => ({
+        title: "پیش از تأیید",
+        rows: [
+          { k: "می‌دهید", v: `${fa(n, fromAsset.decimals)} ${fromAsset.unit}` },
+          {
+            k: "نرخ",
+            v:
+              fromAsset.kind === "rial"
+                ? `هر ${toAsset.unit} ${rial(toAsset.priceRial)}`
+                : `هر ${fromAsset.unit} ${rial(fromAsset.priceRial)}`,
+          },
+          { k: `کارمزد (${fa(CONVERT_FEE_PCT, 1)}٪)`, v: rial(fee) },
+          { k: "می‌گیرید", v: `${fa(got, toAsset.decimals)} ${toAsset.unit}`, strong: true },
+        ],
+        terms: ["نرخ‌ها نمونه‌اند."],
+        confirm: "تأیید",
+        submit: (key) => w.convert(key, fromHolding?.id ?? "", toAsset.id, n, "main"),
+      })}
+      done={(tx) => ({ heading: "انجام شد", note: tx.calc })}
+    />
   );
 }

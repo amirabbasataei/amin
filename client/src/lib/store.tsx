@@ -25,7 +25,9 @@ import {
   asset,
   seedState,
 } from "./seed";
-import { date, faDigits, fa, rial } from "./format";
+import { faDigits, fa, rial } from "./format";
+import { newIdempotencyKey } from "./idempotency";
+import type { Problem } from "./problem";
 import type {
   Asset,
   BalanceState,
@@ -39,8 +41,6 @@ import type {
 
 const KEY = "kif-demo-state";
 
-export const newKey = () =>
-  `tx_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const newRef = () =>
   `KF-${faDigits(Math.floor(1e6 + Math.random() * 9e6)).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))}`;
 const now = () => new Date().toISOString();
@@ -71,10 +71,14 @@ export const sourcesOf = (s: WalletState) =>
       !isPocketLocked(s, h.pocketId),
   );
 
-export function isPocketLocked(s: WalletState, pocketId: string) {
+/** Until when the pocket is locked, or undefined when it is open. */
+export function lockedUntilOf(s: WalletState, pocketId: string): string | undefined {
   const u = s.pockets.find((p) => p.id === pocketId)?.lockedUntil;
-  return !!u && new Date(u).getTime() > Date.now();
+  return u && new Date(u).getTime() > Date.now() ? u : undefined;
 }
+
+export const isPocketLocked = (s: WalletState, pocketId: string) =>
+  lockedUntilOf(s, pocketId) !== undefined;
 
 /** مبلغی که با گرد کردن به جیب مقصد می‌رود */
 export function roundUpOf(s: WalletState, paid: number) {
@@ -85,19 +89,22 @@ export function roundUpOf(s: WalletState, paid: number) {
 
 export const isReadOnly = (m: MigrationStage) => m !== "done";
 
-export interface Block {
-  ok: false;
-  kind: "kyc" | "rule" | "limit" | "bank" | "frozen" | "readonly" | "funds" | "down";
-  title: string;
-  where: string;
-  what: string;
-  next: string;
-  action?: { label: string; href: string };
-}
-export type Check = { ok: true } | Block;
+export type Check = { ok: true } | { ok: false; problem: Problem };
+const refuse = (problem: Problem): Check => ({ ok: false, problem });
+export const problemOf = (c: Check): Problem | null => (c.ok ? null : c.problem);
 
 interface CheckInput {
-  op: "topup" | "withdraw" | "move" | "convert" | "gold" | "invest" | "give" | "pay" | "gift";
+  op:
+    | "topup"
+    | "withdraw"
+    | "move"
+    | "convert"
+    | "trade"
+    | "gold"
+    | "invest"
+    | "give"
+    | "pay"
+    | "gift";
   amountRial?: number;
   asset?: Asset;
   holding?: Holding;
@@ -105,143 +112,69 @@ interface CheckInput {
   available?: number;
 }
 
-/** موتور قوانین: پیش از ثبت هر عملیات. متن‌ها همان قالب سه‌گانه‌ی سفر مشتری است. */
+/**
+ * موتور قوانین: پیش از ثبت هر عملیات. فقط کد خطا و پارامتر برمی‌گرداند؛
+ * متن فارسی در features/operations/problem-messages.ts است.
+ */
 export function check(s: WalletState, i: CheckInput): Check {
   const a = i.asset ?? (i.holding ? asset(i.holding.assetId) : asset("rial"));
   const amt = i.amountRial ?? 0;
-  const where = "موجودی شما بدون تغییر در حساب شماست.";
 
   if (s.migration === "moving")
-    return {
-      ok: false,
-      kind: "readonly",
-      title: "انتقال گروه شما در جریان است",
-      where: "دارایی شما در حال انتقال و مغایرت‌گیری است و چیزی از آن کم نمی‌شود.",
-      what: "در این بازه عملیات مالی موقتاً بسته است.",
-      next: "پس از پایان انتقال، گزارش مقایسه را می‌بینید.",
-      action: { label: "دیدن وضعیت انتقال", href: "/migration" },
-    };
+    return refuse({ code: "ACCOUNT_READ_ONLY", params: { stage: "moving" } });
   if (isReadOnly(s.migration))
-    return {
-      ok: false,
-      kind: "readonly",
-      title: "حساب شما هنوز منتقل نشده",
-      where: "موجودی شما فعلاً در حساب قبلی‌تان است.",
-      what: "امین تا زمان انتقال گروه شما فقط موجودی را نمایش می‌دهد.",
-      next: "تا آن زمان از حساب قبلی استفاده کنید.",
-      action: { label: "زمان انتقال من", href: "/migration" },
-    };
-  if (i.holding?.state === "blocked")
-    return {
-      ok: false,
-      kind: "frozen",
-      title: "این مبلغ موقتاً مسدود است",
-      where: "موجودی در همین جیب باقی است.",
-      what: "برای این موجودی یک بررسی باز است.",
-      next: "با پشتیبانی تماس بگیرید: ۰۲۱-۹۱۰۰۰۰۰۰",
-    };
-  if (i.holding && isPocketLocked(s, i.holding.pocketId)) {
-    const until = s.pockets.find((p) => p.id === i.holding!.pocketId)!.lockedUntil!;
-    return {
-      ok: false,
-      kind: "rule",
-      title: "این جیب قفل است",
-      where: "پول شما امن در همین جیب است.",
-      what: `این جیب را خودتان تا ${date(until)} قفل کرده‌اید.`,
-      next: "بعد از این تاریخ آزاد می‌شود. واریز به جیب همچنان ممکن است.",
-    };
-  }
+    return refuse({ code: "ACCOUNT_READ_ONLY", params: { stage: "unmoved" } });
+  if (i.holding?.state === "blocked") return refuse({ code: "FUNDS_FROZEN" });
+  const lockedUntil = i.holding ? lockedUntilOf(s, i.holding.pocketId) : undefined;
+  if (lockedUntil) return refuse({ code: "POCKET_LOCKED", params: { until: lockedUntil } });
   if (s.kyc < a.rules.minKyc)
-    return {
-      ok: false,
-      kind: "kyc",
-      title: `این عملیات به سطح «${LIMITS[a.rules.minKyc].label}» نیاز دارد`,
-      where,
-      what: `سطح فعلی شما «${LIMITS[s.kyc].label}» است.`,
-      next: `${LIMITS[a.rules.minKyc].needs}؛ ${LIMITS[a.rules.minKyc].eta}.`,
-      action: { label: "تکمیل احراز هویت", href: "/verify" },
-    };
+    return refuse({ code: "KYC_REQUIRED", params: { required: a.rules.minKyc, current: s.kyc } });
 
   const lim = LIMITS[s.kyc];
   if (i.op === "withdraw") {
     if (i.bankId) {
       const b = s.banks.find((x) => x.id === i.bankId);
-      if (b && !b.verified)
-        return {
-          ok: false,
-          kind: "bank",
-          title: "این حساب بانکی هنوز تأیید نشده",
-          where,
-          what: "برداشت فقط به حساب تأییدشده به نام خودتان ممکن است.",
-          next: "حساب را تأیید کنید؛ معمولاً چند ثانیه طول می‌کشد.",
-          action: { label: "تأیید حساب", href: "/settings" },
-        };
+      if (b && !b.verified) return refuse({ code: "BANK_UNVERIFIED" });
     }
     const left = lim.withdraw - s.usedToday.withdraw;
     if (amt > left)
-      return {
-        ok: false,
-        kind: "limit",
-        title: "سقف برداشت امروز پر می‌شود",
-        where,
-        what: `از سقف برداشت امروز ${rial(left)} مانده است.`,
-        next:
-          s.kyc < 3
-            ? "مبلغ را کم کنید یا با تکمیل احراز، سقف را بالا ببرید."
-            : "مبلغ را کم کنید یا فردا ادامه دهید.",
-        action: s.kyc < 3 ? { label: "افزایش سقف", href: "/verify" } : undefined,
-      };
+      return refuse({ code: "DAILY_LIMIT", params: { scope: "withdraw", left, kyc: s.kyc } });
   } else if (i.op !== "move") {
     const left = lim.tx - s.usedToday.tx;
     if (amt > left)
-      return {
-        ok: false,
-        kind: "limit",
-        title: "سقف تراکنش امروز پر می‌شود",
-        where,
-        what: `از سقف تراکنش امروز ${rial(left)} مانده است.`,
-        next:
-          s.kyc < 3
-            ? "مبلغ را کم کنید یا با تکمیل احراز، سقف را بالا ببرید."
-            : "مبلغ را کم کنید یا فردا ادامه دهید.",
-        action: s.kyc < 3 ? { label: "افزایش سقف", href: "/verify" } : undefined,
-      };
+      return refuse({ code: "DAILY_LIMIT", params: { scope: "tx", left, kyc: s.kyc } });
   }
 
   if (i.op === "move" && i.holding) {
     if (!a.rules.transferable)
-      return {
-        ok: false,
-        kind: "rule",
-        title: "این دارایی جابه‌جا نمی‌شود",
-        where,
-        what: a.rules.noWithdrawReason ?? "قانون این دارایی اجازه‌ی جابه‌جایی نمی‌دهد.",
-        next: "این دارایی در جیب کریمان می‌ماند و گزارش اثرش را همان‌جا می‌بینید.",
-      };
+      return refuse({
+        code: "ASSET_RULE",
+        params: { reason: "not_transferable", detail: a.rules.noWithdrawReason },
+      });
     if (i.holding.state === "pending" || i.holding.state === "pledged")
-      return {
-        ok: false,
-        kind: "rule",
-        title: "این موجودی فعلاً جابه‌جا نمی‌شود",
-        where,
-        what: "موجودی در انتظار تسویه یا وثیقه‌شده قابل جابه‌جایی نیست.",
-        next: "پس از آزاد شدن دوباره امتحان کنید.",
-      };
+      return refuse({ code: "ASSET_RULE", params: { reason: "settling" } });
+  }
+  if (i.op === "convert" && i.holding) {
+    if (a.rules.convertTo.length === 0)
+      return refuse({
+        code: "ASSET_RULE",
+        params: {
+          reason: "not_convertible",
+          detail: a.rules.noWithdrawReason,
+          unlockAt: i.holding.unlockAt,
+        },
+      });
+    if (i.holding.state === "locked")
+      return refuse({
+        code: "ASSET_RULE",
+        params: { reason: "locked", unlockAt: i.holding.unlockAt },
+      });
   }
   if (i.available !== undefined && amt > i.available)
-    return {
-      ok: false,
-      kind: "funds",
-      title: "موجودی این جیب کافی نیست",
-      where,
-      what: `موجودی قابل‌استفاده ${rial(i.available)} است.`,
-      next: "مبلغ را کم کنید یا حساب را شارژ کنید.",
-      action: { label: "شارژ حساب", href: "/topup" },
-    };
+    return refuse({ code: "INSUFFICIENT_FUNDS", params: { available: i.available } });
   return { ok: true };
 }
-
-export type Result = { ok: true; tx: Tx } | { ok: false; message: string };
+export type Result = { ok: true; tx: Tx } | { ok: false; problem: Problem };
 
 function credit(
   list: Holding[],
@@ -723,7 +656,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       addSchedule: (x) =>
         commit({
           ...ref.current,
-          schedules: [...ref.current.schedules, { ...x, id: newKey(), paused: false }],
+          schedules: [...ref.current.schedules, { ...x, id: newIdempotencyKey(), paused: false }],
         }),
       toggleSchedule: (id) =>
         commit({
@@ -745,7 +678,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             ...s,
             notices: [
               {
-                id: newKey(),
+                id: newIdempotencyKey(),
                 title: "پرداخت خودکار انجام نشد",
                 body: `موجودی برای «${sch.title}» کافی نبود.`,
                 at: now(),
@@ -755,10 +688,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
               ...s.notices,
             ],
           });
-          return { ok: false, message: "موجودی کافی نیست." };
+          return {
+            ok: false,
+            problem: { code: "INSUFFICIENT_FUNDS", params: { available: src?.amount ?? 0 } },
+          };
         }
         const days = sch.every === "week" ? 7 : 30;
-        const key = newKey();
+        const key = newIdempotencyKey();
         return post(key, (st) => {
           const schedules = st.schedules.map((x) =>
             x.id === id
@@ -880,9 +816,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const s = ref.current;
         const code = raw.trim().toUpperCase();
         const g = s.gifts.find((x) => x.code === code);
-        if (!g) return { ok: false, message: "این کد پیدا نشد. کد را دوباره بررسی کنید." };
-        if (g.redeemed) return { ok: false, message: "این کارت هدیه قبلاً استفاده شده است." };
-        const key = newKey();
+        if (!g) return { ok: false, problem: { code: "GIFT_CODE_INVALID" } };
+        if (g.redeemed) return { ok: false, problem: { code: "GIFT_CODE_USED" } };
+        const key = newIdempotencyKey();
         return post(key, (st) => ({
           extra: { gifts: st.gifts.map((x) => (x.code === code ? { ...x, redeemed: true } : x)) },
           holdings: credit(st.holdings, "main", g.assetId, "free", g.amount),
@@ -952,7 +888,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         commit({
           ...ref.current,
           disputes: [
-            { id: newKey(), subject, at: now(), status: "در حال بررسی" },
+            { id: newIdempotencyKey(), subject, at: now(), status: "در حال بررسی" },
             ...ref.current.disputes,
           ],
         }),

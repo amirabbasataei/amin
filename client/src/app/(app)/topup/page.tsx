@@ -1,58 +1,28 @@
 "use client";
-import { useMemo, useState } from "react";
-import { AmountInput, Button, Card, Page, PageHead } from "@/components/ui";
-import { Blocker } from "@/features/operations/Blocker";
-import { Invoice } from "@/features/operations/Invoice";
-import { Receipt } from "@/features/operations/Receipt";
+import { useState } from "react";
+import { AmountInput, Button, Card } from "@/components/ui";
+import { OperationFlow } from "@/features/operations/OperationFlow";
+import { useOperation } from "@/features/operations/use-operation";
 import { parseAmount, rial } from "@/lib/format";
-import { check, newKey, useWallet, type Result } from "@/lib/store";
+import { check, problemOf, useWallet } from "@/lib/store";
 
 export default function Topup() {
   const w = useWallet();
-  const key = useMemo(newKey, []);
+  const op = useOperation();
   const [v, setV] = useState("");
-  const [step, setStep] = useState<"form" | "review">("form");
-  const [res, setRes] = useState<Result | null>(null);
   const n = parseAmount(v);
   const c = check(w.state, { op: "topup", amountRial: n });
+  const problem = problemOf(c);
+  const submit = (key: string) => w.topup(key, n);
 
-  if (res?.ok) {
-    const s = res.tx.status;
-    return (
-      <Page>
-        <PageHead title="شارژ حساب" />
-        {s === "failed" ? (
-          <Blocker
-            block={{
-              ok: false,
-              kind: "down",
-              title: "پرداخت انجام نشد",
-              where: "مبلغی از حساب شما کم یا به آن اضافه نشده.",
-              what: "درگاه پرداخت را رد کرد. اگر از حساب بانکی‌تان کم شده باشد، بانک تا ۷۲ ساعت آن را برمی‌گرداند.",
-              next: "دوباره شارژ کنید یا درگاه دیگری را امتحان کنید.",
-              action: { label: "شارژ دوباره", href: "/home" },
-            }}
-          />
-        ) : (
-          <Receipt
-            tx={res.tx}
-            heading={s === "pending" ? "در انتظار تأیید بانک" : "حساب شارژ شد"}
-            note={
-              s === "pending"
-                ? "معمولاً تا ۱۵ دقیقه روشن می‌شود. دوباره پرداخت نکنید؛ با همین شناسه می‌توانید پیگیری کنید."
-                : undefined
-            }
-          />
-        )}
-      </Page>
-    );
-  }
   return (
-    <Page>
-      <PageHead title="شارژ حساب" sub="چقدر می‌خواهید شارژ کنید؟" back="/home" />
-      {!c.ok && c.kind !== "limit" ? (
-        <Blocker block={c} />
-      ) : step === "form" ? (
+    <OperationFlow
+      op={op}
+      head={{ title: "شارژ حساب", sub: "چقدر می‌خواهید شارژ کنید؟", back: "/home" }}
+      // A daily limit is explained at review; anything else stops the page right away.
+      gate={problem?.code === "DAILY_LIMIT" ? null : problem}
+      problem={problem}
+      form={() => (
         <Card>
           <div className="mb-4">
             <AmountInput
@@ -67,8 +37,8 @@ export default function Topup() {
           </div>
           <Button
             className="w-full"
-            disabled={n < 10000}
-            onClick={() => (c.ok ? setRes(w.topup(key, n)) : setStep("review"))}
+            disabled={n < 10000 || op.submitting}
+            onClick={() => (c.ok ? void op.run(submit) : op.toReview())}
           >
             پرداخت با درگاه
           </Button>
@@ -76,21 +46,28 @@ export default function Topup() {
             <p className="mt-2 text-[13px] text-bad">حداقل شارژ ۱۰٬۰۰۰ ریال است.</p>
           )}
         </Card>
-      ) : !c.ok ? (
-        <Blocker block={c} onBack={() => setStep("form")} />
-      ) : (
-        <Invoice
-          title="پیش از رفتن به درگاه"
-          rows={[
-            { k: "مبلغ", v: rial(n), strong: true },
-            { k: "کارمزد", v: "رایگان" },
-            { k: "مقصد", v: "کیف اصلی" },
-          ]}
-          confirm="پرداخت با درگاه"
-          onConfirm={() => setRes(w.topup(key, n))}
-          onBack={() => setStep("form")}
-        />
       )}
-    </Page>
+      invoice={() => ({
+        title: "پیش از رفتن به درگاه",
+        rows: [
+          { k: "مبلغ", v: rial(n), strong: true },
+          { k: "کارمزد", v: "رایگان" },
+          { k: "مقصد", v: "کیف اصلی" },
+        ],
+        confirm: "پرداخت با درگاه",
+        submit,
+      })}
+      done={(tx) =>
+        tx.status === "failed"
+          ? { problem: { code: "PAYMENT_FAILED" } }
+          : {
+              heading: tx.status === "pending" ? "در انتظار تأیید بانک" : "حساب شارژ شد",
+              note:
+                tx.status === "pending"
+                  ? "معمولاً تا ۱۵ دقیقه روشن می‌شود. دوباره پرداخت نکنید؛ با همین شناسه می‌توانید پیگیری کنید."
+                  : undefined,
+            }
+      }
+    />
   );
 }
