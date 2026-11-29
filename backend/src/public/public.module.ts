@@ -3,7 +3,8 @@ import { AuthModule } from "../auth/auth.module";
 import type { Env } from "../config/env";
 import { DatabaseModule } from "../database/database.module";
 import { HealthModule } from "../health/health.module";
-import { LedgerModule } from "../ledger/ledger.module";
+import { DomainModule } from "../domain/domain.module";
+import { OutboxRelay } from "../outbox/outbox.relay";
 import { PublicCsrfController } from "../platform/csrf/csrf.controllers";
 import { platformConfig } from "../platform/platform.config";
 import { PlatformModule } from "../platform/platform.module";
@@ -18,10 +19,11 @@ export class PublicModule {
         PlatformModule.forRoot(platformConfig("public", env)),
         DatabaseModule,
         HealthModule,
-        LedgerModule,
+        DomainModule,
         AuthModule,
       ],
       controllers: [PublicCsrfController],
+      providers: [OutboxRelay],
     };
   }
 }

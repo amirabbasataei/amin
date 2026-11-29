@@ -348,6 +348,9 @@
               "NOT_IMPLEMENTED",
               "LEDGER_UNBALANCED",
               "UNKNOWN_ACCOUNT",
+              "LEDGER_TX_NOT_FOUND",
+              "LEDGER_ALREADY_REVERSED",
+              "LEDGER_NOT_REVERSIBLE",
               "INTERNAL"
             ]
           },

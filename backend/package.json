@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js",
     "migrate": "tsx scripts/migrate.ts",
+    "seed:reference": "tsx scripts/seed-reference.ts",
+    "grant:app-role": "tsx scripts/grant-app-role.ts",
     "lint": "eslint .",
     "spike:bullmq": "tsx scripts/spike-bullmq.ts",
     "contracts": "tsx scripts/contracts.ts"

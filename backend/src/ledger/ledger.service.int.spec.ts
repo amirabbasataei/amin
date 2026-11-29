@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Pool } from "pg";
 import { LedgerService } from "./ledger.service";
+import { ensureAssets, newPocket, newUserOwner } from "../../test/fixtures";
 import { IdempotencyConflictError, InsufficientFundsError, type PostInput } from "./ledger.rules";
 
 // Integration tests against a real Postgres. They WIPE the target database, so the name must end in _test.
@@ -26,11 +27,8 @@ d("LedgerService (postgres)", () => {
   const key = () => `k-${Date.now()}-${n++}`;
 
   async function account(asset: string, opts: { allowNegative?: boolean } = {}): Promise<string> {
-    const r = await pool.query<{ id: string }>(
-      "INSERT INTO accounts (pocket_id, asset_id, state, allow_negative) VALUES ($1, $2, 'free', $3) RETURNING id",
-      [`p-${n++}-${Math.random()}`, asset, opts.allowNegative ?? false],
-    );
-    return r.rows[0]!.id;
+    const pocketId = await newPocket(pool, await newUserOwner(pool));
+    return ledger.getOrCreateAccount({ pocketId, assetId: asset, state: "free" }, opts);
   }
   const balance = async (id: string) =>
     BigInt(
@@ -69,6 +67,7 @@ d("LedgerService (postgres)", () => {
       await pool.query(readFileSync(join(dir, f), "utf8"));
     }
     ledger = new LedgerService(pool);
+    await ensureAssets(pool, ["rial"]);
   });
   afterAll(async () => {
     await pool?.end();

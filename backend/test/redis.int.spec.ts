@@ -45,6 +45,21 @@ d("BullMQ job queue (redis)", () => {
     expect(seen).toEqual([{ n: 1 }]);
   });
 
+  it("accepts the job ids the outbox relay uses (outbox-<n>) and dedupes them", async () => {
+    const outboxName = `${name}-outbox`;
+    const seen: string[] = [];
+    queue.work(outboxName, (job) => {
+      seen.push(`${job.name}:${job.id}`);
+      return Promise.resolve();
+    });
+    // The relay re-adds a row after a crash between queueing and commit; BullMQ must ignore the repeat.
+    await queue.add(outboxName, "sms.send", { n: 12 }, { jobId: "outbox-12" });
+    await queue.add(outboxName, "sms.send", { n: 12 }, { jobId: "outbox-12" });
+    for (let i = 0; i < 50 && seen.length === 0; i++) await sleep(100);
+    await sleep(300);
+    expect(seen).toEqual(["sms.send:outbox-12"]);
+  });
+
   it("retries a failing job with backoff", async () => {
     const retryName = `${name}-retry`;
     let attempts = 0;

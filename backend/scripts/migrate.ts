@@ -1,13 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "pg";
+import { ownerDatabaseUrl } from "./db-url";
 
 // Minimal forward-only migration runner: applies migrations/*.sql in name order, once each.
 async function main() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
-
-  const client = new Client({ connectionString: url });
+  // Migrations run as the database owner, not as the restricted amin_app role.
+  const client = new Client({ connectionString: ownerDatabaseUrl() });
   await client.connect();
   try {
     await client.query(

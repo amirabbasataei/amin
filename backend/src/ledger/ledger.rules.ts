@@ -12,6 +12,8 @@ export interface PostInput {
   type: string;
   entries: PostEntry[];
   meta?: Record<string, unknown>;
+  /** Set by `reverse()` only: the transaction this one undoes. The database allows one reversal per transaction. */
+  reversesId?: string;
 }
 
 // Domain errors: the exception filter maps them to problem+json through the platform catalog.
@@ -33,6 +35,22 @@ export class IdempotencyConflictError extends DomainError {
 export class UnknownAccountError extends DomainError {
   constructor(message?: string) {
     super("UNKNOWN_ACCOUNT", message);
+  }
+}
+
+export class TransactionNotFoundError extends DomainError {
+  constructor(message?: string) {
+    super("LEDGER_TX_NOT_FOUND", message);
+  }
+}
+export class AlreadyReversedError extends DomainError {
+  constructor(message?: string) {
+    super("LEDGER_ALREADY_REVERSED", message);
+  }
+}
+export class NotReversibleError extends DomainError {
+  constructor(message?: string) {
+    super("LEDGER_NOT_REVERSIBLE", message);
   }
 }
 
@@ -73,6 +91,13 @@ export function requestHash(input: PostInput): string {
     .sort((a, b) => (a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0))
     .map((e) => [e.accountId, e.amount.toString(10)]);
   return createHash("sha256")
-    .update(JSON.stringify({ type: input.type, entries, meta: input.meta ?? {} }))
+    .update(
+      JSON.stringify({
+        type: input.type,
+        entries,
+        meta: input.meta ?? {},
+        reversesId: input.reversesId, // omitted from the JSON when undefined, so older hashes still match
+      }),
+    )
     .digest("hex");
 }

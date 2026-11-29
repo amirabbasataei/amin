@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Module, type DynamicModule } from "@nestjs/com
 import { Pool } from "pg";
 import type { Env } from "../config/env";
 import { DatabaseModule, PG_POOL } from "../database/database.module";
+import { DomainModule } from "../domain/domain.module";
 import { AdminCsrfController } from "../platform/csrf/csrf.controllers";
 import { Endpoint } from "../platform/http/decorators";
 import { platformConfig } from "../platform/platform.config";
@@ -34,7 +35,7 @@ export class AdminModule {
   static forRoot(env: Env): DynamicModule {
     return {
       module: AdminModule,
-      imports: [PlatformModule.forRoot(platformConfig("admin", env)), DatabaseModule],
+      imports: [PlatformModule.forRoot(platformConfig("admin", env)), DatabaseModule, DomainModule],
       controllers: [AdminHealthController, AdminCsrfController],
     };
   }

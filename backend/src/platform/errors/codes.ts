@@ -42,6 +42,9 @@ export const PROBLEM_CODES = {
   // Ledger invariants (these indicate a bug in the caller, not a user mistake)
   LEDGER_UNBALANCED: { status: 500, title: "Ledger transaction is unbalanced" },
   UNKNOWN_ACCOUNT: { status: 500, title: "Unknown ledger account" },
+  LEDGER_TX_NOT_FOUND: { status: 404, title: "Ledger transaction not found" },
+  LEDGER_ALREADY_REVERSED: { status: 409, title: "Ledger transaction was already reversed" },
+  LEDGER_NOT_REVERSIBLE: { status: 409, title: "A reversal cannot itself be reversed" },
   INTERNAL: { status: 500, title: "Internal error" },
 } as const;
 

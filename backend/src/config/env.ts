@@ -11,6 +11,12 @@ const schema = z.object({
   CLIENT_ORIGIN: z.string().url(),
   ADMIN_ORIGIN: z.string().url().default("http://localhost:3200"),
   COOKIE_SECRET: z.string().min(32),
+  /** Publish outbox events to the job queue from this process (public app). Turn off to run no relay. */
+  OUTBOX_RELAY: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  OUTBOX_POLL_MS: z.coerce.number().int().min(50).default(1000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

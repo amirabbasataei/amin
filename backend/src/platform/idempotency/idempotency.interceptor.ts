@@ -15,9 +15,23 @@ import { httpRequestHash, IdempotencyService } from "./idempotency.service";
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Who a key belongs to. Session guards (Phase 6/7) set `principalId`; until then everyone is `anon`. */
+/** What the session guards (Phase 6 customers, Phase 7 staff) attach to the request. */
+export interface RequestPrincipal {
+  /** `owners.id` of the signed-in customer (the user's own owner row, or the org they act for). */
+  ownerId?: string;
+  /** `staff_users.id` of the signed-in staff member (admin listener only). */
+  staffId?: string;
+}
+
+/**
+ * Who an idempotency key belongs to: the customer's owner, a staff member, or `anon` for routes with
+ * no session. The prefix keeps the three namespaces apart, so one caller can never replay another's response.
+ */
 export function idempotencyScope(request: FastifyRequest): string {
-  return (request as FastifyRequest & { principalId?: string }).principalId ?? "anon";
+  const { ownerId, staffId } = request as FastifyRequest & RequestPrincipal;
+  if (ownerId) return `owner:${ownerId}`;
+  if (staffId) return `staff:${staffId}`;
+  return "anon";
 }
 
 /**
