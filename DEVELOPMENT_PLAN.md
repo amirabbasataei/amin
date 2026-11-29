@@ -763,7 +763,7 @@ None of these block the phases before the one listed.
 |---|---|---|---|---|
 | 0 | Repo foundations | F | ☑ | 49f38b4 |
 | 1 | Client: remove dangerous surface | C | ☑ | 2701104 |
-| 2 | Client: layout & UI primitives | C | ☑ | (pending) |
+| 2 | Client: layout & UI primitives | C | ☑ | 916e002 |
 | 3 | Client: OperationFlow | C | ☐ | |
 | 4 | Backend platform | B | ☐ | |
 | 5 | Domain schema & ledger v2 | B | ☐ | |
