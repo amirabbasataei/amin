@@ -7,7 +7,7 @@ Amin/Kif: a Persian (RTL) multi-asset wallet. Monorepo with npm workspaces: `cli
 Work is split into phases in `DEVELOPMENT_PLAN.md`. **One phase per session.**
 
 1. Read `DEVELOPMENT_PLAN.md` (the "How to use this file" note, the decisions in section 2, and the phase), this file, the `CLAUDE.md` of each package the phase touches, and `FRONTEND_AUDIT_PLAN.md`.
-2. Branch `phase/NN-slug` off `dev`. One PR per phase into `dev`; the PR links the phase section. Never commit `.env`.
+2. Work directly on `dev` (no per-phase branches or PRs). Commit when the phase is done, with a message starting `Phase N: <title>`; push `dev` and check CI. Never commit `.env`.
 3. Finish only when the phase's "Done when" holds and `npm run typecheck && npm run lint && npm test && npm run build` pass from the root.
 4. Tick the phase in the progress tracker and add a session-log row.
 5. Update the relevant `CLAUDE.md` when a convention changes.

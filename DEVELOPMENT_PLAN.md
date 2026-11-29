@@ -4,7 +4,7 @@
 > At the start of a session, read this file, the root `CLAUDE.md`, the `CLAUDE.md` of every package the phase touches, and
 > `FRONTEND_AUDIT_PLAN.md` (the detailed inventory of client logic, IDs `A1`–`A20`). Do **one** phase per session.
 > At the end, run the phase's verification, tick its row in the [tracker](#progress-tracker), add a line to the
-> [session log](#session-log), and open a PR from `phase/NN-slug` into `dev`.
+> [session log](#session-log), and commit to `dev` with a message starting `Phase N: <title>`.
 
 Written 2026-11-28, from the repository at commit `2fb222e`.
 
@@ -176,8 +176,8 @@ These tables are introduced over several migrations. Names are proposals; the ph
   - Front-ends: Vitest + Testing Library for units, Playwright with `page.route` fixtures for e2e, and axe.
 - **Verification commands (Windows):** run through `cmd /c "npm run <x> 2>&1"` and judge by the summary (see `backend/CLAUDE.md`).
 - **Git:**
-  - Branch naming: `phase/NN-slug` off `dev`, with one PR per phase.
-  - The PR description links back to this file's phase section.
+  - All phases are done directly on `dev`: no per-phase branches or PRs. One commit (or a few) per phase, the first starting `Phase N: <title>`; push and check CI.
+  - The tracker row records the phase's commit.
   - Never commit `.env`.
 
 ---
@@ -300,7 +300,7 @@ Every phase is done only when it also meets these conditions:
 7. Add Renovate config and `CODEOWNERS`.
 8. Root `CLAUDE.md`: the phase protocol (top of this file), money rules (link to the backend one), the workspace map and the Windows command gotchas.
 
-**Done when:** `npm run typecheck && npm run lint && npm test && npm run build` passes from the root, CI is green on a PR, and the BullMQ spike result is recorded.
+**Done when:** `npm run typecheck && npm run lint && npm test && npm run build` passes from the root, CI is green on `dev`, and the BullMQ spike result is recorded.
 **Out of scope:** any behaviour change.
 
 ### Phase 1: Client — remove the dangerous surface (C)
@@ -759,9 +759,9 @@ None of these block the phases before the one listed.
 
 ## Progress tracker
 
-| Phase | Title | Track | Status | PR |
+| Phase | Title | Track | Status | Commit |
 |---|---|---|---|---|
-| 0 | Repo foundations | F | ☑ | phase/00-foundations |
+| 0 | Repo foundations | F | ☑ | 49f38b4 |
 | 1 | Client: remove dangerous surface | C | ☐ | |
 | 2 | Client: layout & UI primitives | C | ☐ | |
 | 3 | Client: OperationFlow | C | ☐ | |
@@ -806,4 +806,4 @@ None of these block the phases before the one listed.
 | Date | Phase | Summary | Follow-ups |
 |---|---|---|---|
 | 2026-11-28 | — | Analysis and this plan written. Decisions D1–D12 recorded. | Answer the open questions Q1–Q13 as contracts arrive. |
-| 2026-11-28 | 0 | Repo foundations. Node 26.13.1 was already installed at `C:\Program Files\nodejs` (User PATH only; not in the agent shell, so no install needed). npm workspaces (`client`, `backend`, `packages/contracts`, `packages/fa-kit`), one root lockfile, exact version pins, `.nvmrc` (26) + `engines` (>=24). ESLint flat config + Prettier (one-time reformat of client/backend code, formatting only), `noUncheckedIndexedAccess` on in client, `allowJs` removed. Root `typecheck`/`lint`/`test`/`build` scripts. `.github/workflows/ci.yml` (Postgres 17 + Redis 7 services; format, typecheck, lint, test, build; gitleaks, `npm audit --omit=dev --audit-level=high`, jscpd warning-only), Renovate, CODEOWNERS, root README + CLAUDE.md. Local gate passed: typecheck, lint (0 errors), 20/20 tests, build, audit 0 vulns. **D5 / BullMQ spike:** Memurai not installed (can't be installed on this Windows Server; production is Linux). Spike script `backend/scripts/spike-bullmq.ts` is written but **not run**; result pending from the developer's Ubuntu machine (`npm run spike:bullmq -w amin-backend`). Record the outcome here; if it fails, open the D5 fallback. **Lint debt (set to warn, fix in Phases 1-3):** client 85 warnings: 44 `no-non-null-assertion`, 12 `react-hooks/use-memo` (operation pages), 10 `react-hooks/set-state-in-effect`, 6 `react-hooks/static-components` (Art3D), 1 `react-hooks/purity` (migration page), 1 `no-unused-vars` (topup), 10 `jsx-a11y` (DemoPanel, Shell, AutoSettings, login autofocus). Backend 5 `no-non-null-assertion` (ledger.service.ts, ledger int spec). | Run the BullMQ spike on Ubuntu and log it. Confirm CI green on the PR. Install the Renovate app. Decide the local Redis story before Phase 4. |
+| 2026-11-28 | 0 | Repo foundations. Node 26.13.1 was already installed at `C:\Program Files\nodejs` (User PATH only; not in the agent shell, so no install needed). npm workspaces (`client`, `backend`, `packages/contracts`, `packages/fa-kit`), one root lockfile, exact version pins, `.nvmrc` (26) + `engines` (>=24). ESLint flat config + Prettier (one-time reformat of client/backend code, formatting only), `noUncheckedIndexedAccess` on in client, `allowJs` removed. Root `typecheck`/`lint`/`test`/`build` scripts. `.github/workflows/ci.yml` (Postgres 17 + Redis 7 services; format, typecheck, lint, test, build; gitleaks, `npm audit --omit=dev --audit-level=high`, jscpd warning-only), Renovate, CODEOWNERS, root README + CLAUDE.md. Local gate passed: typecheck, lint (0 errors), 20/20 tests, build, audit 0 vulns. **D5 / BullMQ spike:** Memurai not installed (can't be installed on this Windows Server; production is Linux). Spike script `backend/scripts/spike-bullmq.ts` is written but **not run**; result pending from the developer's Ubuntu machine (`npm run spike:bullmq -w amin-backend`). Record the outcome here; if it fails, open the D5 fallback. **Lint debt (set to warn, fix in Phases 1-3):** client 85 warnings: 44 `no-non-null-assertion`, 12 `react-hooks/use-memo` (operation pages), 10 `react-hooks/set-state-in-effect`, 6 `react-hooks/static-components` (Art3D), 1 `react-hooks/purity` (migration page), 1 `no-unused-vars` (topup), 10 `jsx-a11y` (DemoPanel, Shell, AutoSettings, login autofocus). Backend 5 `no-non-null-assertion` (ledger.service.ts, ledger int spec). | Run the BullMQ spike on Ubuntu and log it. Confirm CI is green on the push to `dev`. Branch-per-phase and PRs dropped by decision (2026-11-28): all phases go straight to `dev`. Install the Renovate app. Decide the local Redis story before Phase 4. |
