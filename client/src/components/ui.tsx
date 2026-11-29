@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { asset } from "@/lib/seed";
+import { safeHref } from "@/lib/safe-href";
 import { dateTime, fa, parseAmount, rial, tomanHint } from "@/lib/format";
 import { type Block, sourcesOf, useWallet } from "@/lib/store";
 import type { BalanceState, Holding, Tx } from "@/lib/types";
@@ -273,7 +274,7 @@ export function Blocker({ block, onBack }: { block: Block; onBack?: () => void }
         </div>
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">
-        {block.action && <LinkBtn href={block.action.href}>{block.action.label}</LinkBtn>}
+        {block.action && <LinkBtn href={safeHref(block.action.href)}>{block.action.label}</LinkBtn>}
         {onBack && (
           <Button variant="ghost" onClick={onBack}>
             تغییر اطلاعات

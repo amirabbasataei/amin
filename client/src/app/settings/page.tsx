@@ -6,9 +6,9 @@ import { LIMITS } from "@/lib/seed";
 import { createPasskey, passkeyError } from "@/lib/passkey";
 
 const products = [
-  { n: "امیان", r: "سرمایه‌گذار", k: "amianDown" },
-  { n: "کریمان", r: "نیکوکار", k: "qatrehDown" },
-] as const;
+  { n: "امیان", r: "سرمایه‌گذار" },
+  { n: "کریمان", r: "نیکوکار" },
+];
 
 function PasskeyRow() {
   const { state, setPasskey } = useWallet();
@@ -72,11 +72,7 @@ export default function Settings() {
               <b>{p.n}</b>
               <span className="ms-2 text-sm text-muted">نقش: {p.r}</span>
             </span>
-            {state.scenario[p.k] ? (
-              <Pill tone="warn">موقتاً در دسترس نیست</Pill>
-            ) : (
-              <Pill tone="good">متصل</Pill>
-            )}
+            <Pill tone="good">متصل</Pill>
           </div>
         ))}
       </Section>

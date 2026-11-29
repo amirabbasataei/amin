@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import DemoPanel from "./DemoPanel";
 import * as Ic from "./Icons";
 import { Pill } from "./ui";
 import { useWallet } from "@/lib/store";
@@ -15,7 +14,6 @@ export const ACCOUNT_ITEMS: { href: string; label: string; icon: IconT }[] = [
   { href: "/settings", label: "حساب‌های بانکی و تنظیمات", icon: Ic.Gear },
   { href: "/org", label: "حساب سازمانی", icon: Ic.Org },
   { href: "/migration", label: "انتقال حساب قبلی", icon: Ic.Convert },
-  { href: "/admin", label: "پنل تیم‌های داخلی", icon: Ic.Team },
 ];
 
 export const Avatar = ({ name, size = 34 }: { name: string; size?: number }) => (
@@ -29,7 +27,6 @@ export const Avatar = ({ name, size = 34 }: { name: string; size?: number }) => 
 
 export function MenuList({ onPick }: { onPick: () => void }) {
   const { state, signOut } = useWallet();
-  const [demo, setDemo] = useState(false);
   return (
     <>
       <div className="mb-2 flex items-center gap-3 border-b border-line px-2 pb-3">
@@ -54,15 +51,6 @@ export function MenuList({ onPick }: { onPick: () => void }) {
         ))}
         <li>
           <button
-            onClick={() => setDemo(true)}
-            className="press flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-start text-muted hover:bg-sheet"
-          >
-            <Ic.Flask />
-            سناریوهای نمایشی
-          </button>
-        </li>
-        <li>
-          <button
             onClick={() => {
               onPick();
               signOut();
@@ -74,14 +62,6 @@ export function MenuList({ onPick }: { onPick: () => void }) {
           </button>
         </li>
       </ul>
-      {demo && (
-        <DemoPanel
-          onClose={() => {
-            setDemo(false);
-            onPick();
-          }}
-        />
-      )}
     </>
   );
 }

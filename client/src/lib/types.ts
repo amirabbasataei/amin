@@ -123,14 +123,6 @@ export interface Notice {
 export type MigrationStage =
   "intro" | "linked" | "display" | "scheduled" | "moving" | "rolledback" | "verify" | "done";
 
-export interface Scenario {
-  gateway: "ok" | "pending" | "fail";
-  bounceWithdraw: boolean;
-  frozen: boolean;
-  amianDown: boolean;
-  qatrehDown: boolean;
-}
-
 export interface Approval {
   id: string;
   title: string;
@@ -177,7 +169,6 @@ export interface WalletState {
   banks: BankAccount[];
   notices: Notice[];
   migration: MigrationStage;
-  scenario: Scenario;
   approvals: Approval[];
   disputes: { id: string; subject: string; at: string; status: string }[];
   usedKeys: string[];

@@ -102,7 +102,7 @@ export default function Login() {
               }}
             >
               <h2 className="mb-5 text-2xl font-extrabold">کد را وارد کن</h2>
-              <Field label={`کد ارسال‌شده به ${phone}`} hint="نسخه‌ی نمایشی: هر کدی قبول است.">
+              <Field label={`کد ارسال‌شده به ${phone}`}>
                 <input
                   className={`${inputCls} text-center tracking-[.5em]`}
                   inputMode="numeric"

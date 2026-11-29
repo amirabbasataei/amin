@@ -44,10 +44,17 @@ All user-facing strings are Persian, written in informal spoken tone. The `persi
 
 **Product model.** Four `ProductId`s (`kif`, `amian`, `qatreh`, `gold`). Pockets (`system` | `goal` | `org`) group holdings. `Pocket.chainAddresses` is reserved for future blockchain mapping, and asset IDs are intentionally network-independent.
 
-**Demo scenarios.** `DemoPanel` (opened from the account menu) toggles `state.scenario` flags (gateway ok/pending/fail, bounced withdraw, frozen funds, product outages), the KYC level, and the `MigrationStage` that simulates the move of accounts from the old Amian system. `isReadOnly(migration)` blocks all operations unless the stage is `done`. These exist so every exceptional state can be shown without a backend.
+**No demo scenarios.** `DemoPanel`, `state.scenario` and the gateway/bounce/frozen/outage switches were deleted in Phase 1; a top-up always succeeds and a withdrawal is always pending in the temporary store. Failure states are tested later with network fixtures inside test files only, never in shipped code. `isReadOnly(migration)` still blocks all operations unless the migration stage is `done`.
+
+**Platform security (Phase 1).**
+- `src/proxy.ts` sets a per-request nonce CSP (`frame-ancestors 'none'`, `connect-src` limited to `NEXT_PUBLIC_API_URL`). Because the nonce is per request, every page renders dynamically: the root layout awaits `connection()`. Don't add inline `<script>`/`<style>` tags, third-party origins or `unsafe-inline` for scripts; extend the CSP in `proxy.ts` instead.
+- Static headers (HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP, X-Frame-Options) and `poweredByHeader: false` live in `next.config.ts`.
+- `src/lib/env.ts` validates the public env vars with zod at build time (`next.config.ts` imports it). All are required, with no fallbacks; see `.env.example`. Add new `NEXT_PUBLIC_*` vars there, written out in full so Next can inline them.
+- Links that come from data go through `safeHref` (`src/lib/safe-href.ts`, same-origin relative paths only). CSV is built with `toCsv` (`src/lib/csv.ts`), which quotes every field and neutralizes formula prefixes.
+- The admin panel is not part of this app; it lives in the separate `admin/` app (DEVELOPMENT_PLAN.md §6).
 
 **UI layer.**
-- `src/app/` is a flat set of client-component pages (`/home`, `/topup`, `/withdraw`, `/move`, `/convert`, `/gold`, `/crypto`, `/pay`, `/scan`, `/gift`, `/give`, `/auto`, `/verify`, `/migration`, `/admin`, `/org`, ...), plus dynamic routes `assets/[id]`, `assets/[id]/trade`, `pockets/[id]`, `pockets/[id]/move`, `activity/[id]`.
+- `src/app/` is a flat set of client-component pages (`/home`, `/topup`, `/withdraw`, `/move`, `/convert`, `/gold`, `/crypto`, `/pay`, `/scan`, `/gift`, `/give`, `/auto`, `/verify`, `/migration`, `/org`, ...), plus dynamic routes `assets/[id]`, `assets/[id]/trade`, `pockets/[id]`, `pockets/[id]/move`, `activity/[id]`.
 - `components/Shell.tsx` is the auth and navigation gate. `/` (landing) renders bare, `/login` bare, and everything else requires `state.signedIn` (otherwise it redirects to `/`). It also shows a splash until `ready` (localStorage hydrated), and provides the top bar and mobile bottom tabs. `app/template.tsx` adds the page-enter animation.
 - `components/ui.tsx` holds the shared primitives (`Page`, `PageHead`, `Sheet`, `Field`, `AmountInput`, `SourcePicker`, `Invoice`, `Receipt`, `Blocker`, `Banner`, `Pill`, `TxRow`, `StateBar`, ...).
 - A typical operation page (see `app/withdraw/page.tsx`) follows this flow: `const key = useMemo(newKey, [])` → form → `check(...)` → `<Invoice>` review → `w.op(key, ...)` → `<Receipt>`/`<Blocker>` from the `Result`.

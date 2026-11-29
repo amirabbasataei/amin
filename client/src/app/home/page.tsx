@@ -40,7 +40,6 @@ export default function Home() {
     .filter((h) => h.state === "claimable" && h.assetId === "rial")
     .reduce((a, h) => a + h.amount, 0);
   const ro = isReadOnly(state.migration);
-  const down = state.scenario.amianDown || state.scenario.qatrehDown;
   const groups = assetGroups(state);
   const pockets = state.pockets.filter((p) => p.id !== "main");
   const dots = "••••••";
@@ -91,8 +90,6 @@ export default function Home() {
             حساب قبلی شما در حال انتقال است.
           </Banner>
         )}
-        {down && <Banner tone="warn">یک بخش موقتاً در دسترس نیست؛ موجودی شما امن است.</Banner>}
-        {state.scenario.frozen && <Banner tone="bad">بخشی از موجودی موقتاً مسدود است.</Banner>}
 
         <div className="mx-auto max-w-3xl space-y-2">
           <Deck title="دارایی‌ها" all="/assets" width={360} mobileWidth={290}>

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Empty, Page, PageHead } from "@/components/ui";
 import { useWallet } from "@/lib/store";
 import { dateTime } from "@/lib/format";
+import { safeHref } from "@/lib/safe-href";
 
 export default function Notifications() {
   const { state, markRead } = useWallet();
@@ -21,7 +22,7 @@ export default function Notifications() {
         state.notices.map((n) => (
           <Link
             key={n.id}
-            href={n.href ?? "#"}
+            href={safeHref(n.href)}
             className="block border-t border-line py-3 first:border-t-0 hover:text-lapis"
           >
             <span className="flex items-center gap-2 font-semibold">

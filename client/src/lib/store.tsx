@@ -32,7 +32,6 @@ import type {
   Holding,
   KycLevel,
   MigrationStage,
-  Scenario,
   Schedule,
   Tx,
   WalletState,
@@ -131,25 +130,6 @@ export function check(s: WalletState, i: CheckInput): Check {
       what: "امین تا زمان انتقال گروه شما فقط موجودی را نمایش می‌دهد.",
       next: "تا آن زمان از حساب قبلی استفاده کنید.",
       action: { label: "زمان انتقال من", href: "/migration" },
-    };
-  if ((i.op === "invest" && s.scenario.amianDown) || (i.op === "give" && s.scenario.qatrehDown))
-    return {
-      ok: false,
-      kind: "down",
-      title: `${i.op === "invest" ? "سرمایه‌گذاری" : "کمک و وقف"} موقتاً در دسترس نیست`,
-      where,
-      what: "این بخش موقتاً پاسخ نمی‌دهد؛ بقیه‌ی امین عادی کار می‌کند.",
-      next: "کمی بعد دوباره امتحان کنید.",
-    };
-  if (s.scenario.frozen && i.op !== "topup")
-    return {
-      ok: false,
-      kind: "frozen",
-      title: "این مبلغ موقتاً مسدود است",
-      where: "موجودی شما در کیف اصلی باقی است و کم نشده.",
-      what: "برای این موجودی یک بررسی باز است.",
-      next: "با پشتیبانی تماس بگیرید: ۰۲۱-۹۱۰۰۰۰۰۰",
-      action: { label: "ثبت درخواست پیگیری", href: "/activity" },
     };
   if (i.holding?.state === "blocked")
     return {
@@ -316,7 +296,6 @@ export interface WalletApi {
   ready: boolean;
   signIn: (viaAmian?: boolean) => void;
   signOut: () => void;
-  reset: () => void;
   topup: (key: string, amount: number) => Result;
   withdraw: (key: string, holdingId: string, amount: number, bankId: string) => Result;
   move: (key: string, holdingId: string, toPocketId: string, amount: number) => Result;
@@ -344,11 +323,9 @@ export interface WalletApi {
     icon?: string,
     lockedUntil?: string,
   ) => void;
-  settlePending: () => void;
   setKyc: (k: KycLevel) => void;
   verifyBank: (id: string) => void;
   addBank: (bank: string, iban: string) => void;
-  setScenario: (p: Partial<Scenario>) => void;
   setMigration: (m: MigrationStage) => void;
   markRead: () => void;
   decide: (id: string, ok: boolean) => void;
@@ -466,14 +443,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           migration: viaAmian ? "linked" : ref.current.migration,
         }),
       signOut: () => commit({ ...ref.current, signedIn: false }),
-      reset: () => commit({ ...seedState(), signedIn: true }),
       topup: (key, amount) =>
         post(key, (s) => {
-          const g = s.scenario.gateway;
           let note: string | undefined;
           let base = s.holdings;
           let rest = amount;
-          if (g === "ok" && s.split.on) {
+          if (s.split.on) {
             const names: string[] = [];
             for (const part of s.split.parts) {
               const v = Math.floor((amount * part.pct) / 100);
@@ -485,23 +460,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             }
             if (names.length) note = `تقسیم شد: ${names.join("، ")}`;
           }
-          const holdings =
-            g === "ok"
-              ? credit(base, "main", "rial", "free", rest)
-              : g === "pending"
-                ? credit(
-                    s.holdings,
-                    "main",
-                    "rial",
-                    "pending",
-                    amount,
-                    undefined,
-                    "شارژ درگاه، منتظر تأیید بانک",
-                  )
-                : s.holdings;
           return {
-            holdings,
-            used: { tx: g === "fail" ? 0 : amount },
+            holdings: credit(base, "main", "rial", "free", rest),
+            used: { tx: amount },
             tx: {
               type: "topup",
               title: "شارژ با درگاه",
@@ -509,7 +470,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
               amount,
               assetId: "rial",
               fee: 0,
-              status: g === "ok" ? "done" : g === "pending" ? "pending" : "failed",
+              status: "done",
               product: "kif",
               pocketName: "کیف اصلی",
               calc: note,
@@ -520,20 +481,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         post(key, (s) => {
           const h = hold(s, holdingId);
           const b = s.banks.find((x) => x.id === bankId)!;
-          const bounced = s.scenario.bounceWithdraw;
           return {
-            holdings: bounced ? s.holdings : debit(s.holdings, holdingId, amount + WITHDRAW_FEE),
-            used: { withdraw: bounced ? 0 : amount },
-            notice: bounced ? "برداشت ناموفق؛ مبلغ به حساب شما برگشت" : undefined,
+            holdings: debit(s.holdings, holdingId, amount + WITHDRAW_FEE),
+            used: { withdraw: amount },
             tx: {
               type: "withdraw",
               title: `برداشت به ${b.bank}`,
-              detail: bounced ? "برداشت ناموفق؛ مبلغ به حساب شما برگشت" : undefined,
               sign: -1,
               amount,
               assetId: "rial",
-              fee: bounced ? 0 : WITHDRAW_FEE,
-              status: bounced ? "returned" : "pending",
+              fee: WITHDRAW_FEE,
+              status: "pending",
               product: "kif",
               pocketName: pName(s, h.pocketId),
             },
@@ -960,19 +918,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             },
           ],
         }),
-      settlePending: () => {
-        const s = ref.current;
-        let holdings = s.holdings;
-        for (const h of s.holdings.filter((x) => x.state === "pending" && x.assetId === "rial"))
-          holdings = credit(debit(holdings, h.id, h.amount), h.pocketId, "rial", "free", h.amount);
-        commit({
-          ...s,
-          holdings,
-          txs: s.txs.map((t) =>
-            t.type === "topup" && t.status === "pending" ? { ...t, status: "done" } : t,
-          ),
-        });
-      },
       setKyc: (kyc) => commit({ ...ref.current, kyc }),
       verifyBank: (id) =>
         commit({
@@ -993,20 +938,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             },
           ],
         }),
-      setScenario: (p) => {
-        const s = ref.current;
-        let holdings = s.holdings;
-        if (p.frozen !== undefined && p.frozen !== s.scenario.frozen) {
-          holdings = holdings.map((h) =>
-            h.pocketId === "main" &&
-            h.assetId === "rial" &&
-            h.state === (p.frozen ? "free" : "blocked")
-              ? { ...h, state: p.frozen ? "blocked" : "free" }
-              : h,
-          );
-        }
-        commit({ ...s, holdings, scenario: { ...s.scenario, ...p } });
-      },
       setMigration: (migration) => commit({ ...ref.current, migration }),
       markRead: () =>
         commit({ ...ref.current, notices: ref.current.notices.map((n) => ({ ...n, read: true })) }),

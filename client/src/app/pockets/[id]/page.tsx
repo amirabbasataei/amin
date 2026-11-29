@@ -80,18 +80,12 @@ export default function PocketDetail() {
   const hs = state.holdings.filter((h) => h.pocketId === p.id);
   const info = pocketInfo(p, state.holdings);
   const txs = state.txs.filter((t) => t.pocketName === p.name || t.pockets?.includes(p.name));
-  const down =
-    (p.product === "amian" && state.scenario.amianDown) ||
-    (p.product === "qatreh" && state.scenario.qatrehDown);
   const act = pocketActions(p);
   const site = PRODUCT_SITES[p.id];
 
   return (
     <Page>
       <PageHead back="/pockets" title={p.name} />
-      {down && (
-        <Banner tone="warn">این بخش موقتاً در دسترس نیست. موجودی نمایش‌داده‌شده معتبر است.</Banner>
-      )}
       <div className="pocket-open mx-auto max-w-sm pt-6">
         <CardFace
           big

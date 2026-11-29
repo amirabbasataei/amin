@@ -1,3 +1,4 @@
+import { env } from "./env";
 import type { Asset, KycLevel, WalletState } from "./types";
 
 const day = 864e5;
@@ -300,8 +301,8 @@ export const CONVERT_FEE_PCT = 0.3;
 
 /** نشانی سایت محصولات؛ نشانی امیان را با نشانی واقعی جایگزین کنید */
 export const PRODUCT_SITES: Record<string, string> = {
-  amian: process.env.NEXT_PUBLIC_AMIAN_URL ?? "https://amian.ir",
-  qatreh: process.env.NEXT_PUBLIC_KARIMAN_URL ?? "http://localhost:3000",
+  amian: env.NEXT_PUBLIC_AMIAN_URL,
+  qatreh: env.NEXT_PUBLIC_KARIMAN_URL,
 };
 
 export const MERCHANTS = [
@@ -347,7 +348,7 @@ export const PLANS = [
 
 export function seedState(): WalletState {
   return {
-    version: 10,
+    version: 11,
     signedIn: false,
     userName: "سارا احمدی",
     userId: "KF-40718",
@@ -758,13 +759,6 @@ export function seedState(): WalletState {
       },
     ],
     migration: "done",
-    scenario: {
-      gateway: "ok",
-      bounceWithdraw: false,
-      frozen: false,
-      amianDown: false,
-      qatrehDown: false,
-    },
     approvals: [
       {
         id: "a1",

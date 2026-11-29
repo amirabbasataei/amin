@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Button, Empty, Page, PageHead, TxRow, inputCls } from "@/components/ui";
 import { useWallet } from "@/lib/store";
 import { asset } from "@/lib/seed";
+import { toCsv } from "@/lib/csv";
 import type { Tx } from "@/lib/types";
 
 const KIND: Record<string, string> = {
@@ -50,26 +51,26 @@ function tagsOf(t: Tx) {
 }
 
 function exportCsv(txs: Tx[]) {
-  const head = "شناسه,عنوان,مقدار,واحد,کارمزد,وضعیت,جیب,زمان,برچسب‌ها\n";
-  const body = txs
-    .map((t) =>
-      [
-        t.ref,
-        t.title,
-        t.sign * t.amount,
-        asset(t.assetId).unit,
-        t.fee,
-        t.status,
-        t.pocketName,
-        t.at,
-        tagsOf(t).join(" "),
-      ].join(","),
-    )
-    .join("\n");
+  const csv = toCsv(
+    ["شناسه", "عنوان", "مقدار", "واحد", "کارمزد", "وضعیت", "جیب", "زمان", "برچسب‌ها"],
+    txs.map((t) => [
+      t.ref,
+      t.title,
+      t.sign * t.amount,
+      asset(t.assetId).unit,
+      t.fee,
+      t.status,
+      t.pocketName,
+      t.at,
+      tagsOf(t).join(" "),
+    ]),
+  );
+  const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["﻿" + head + body], { type: "text/csv;charset=utf-8" }));
+  a.href = url;
   a.download = "amin-statement.csv";
   a.click();
+  URL.revokeObjectURL(url);
 }
 
 export default function Activity() {
