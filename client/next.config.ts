@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: workspaceRoot },
   outputFileTracingRoot: workspaceRoot,
   poweredByHeader: false,
+  // Workspace packages ship TypeScript source.
+  transpilePackages: ["@amin/fa-kit"],
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

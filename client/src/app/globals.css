@@ -26,6 +26,36 @@
   --color-good-soft: #e0f4ec;
 }
 
+/* Tokens referenced from TS data files (var(--color-*) strings), so always emitted. */
+@theme static {
+  /* تراکنش‌ها (features/activity/tx-meta.ts) */
+  --color-tx-invest: #4f2a8f;
+  --color-tx-donate: #a81e45;
+  --color-tx-profit: #256b45;
+  --color-tx-move: #0a6f7a;
+  --color-tx-gold: #8f5200;
+
+  /* رمزارزها (assets/[id]) */
+  --color-coin-btc: #f7931a;
+  --color-coin-eth: #5b67d8;
+  --color-coin-usdt: #26a17b;
+  --color-coin-ton: #0098ea;
+
+  /* کارت‌های دارایی (features/assets/AssetCard.tsx) */
+  --color-asset-rial-from: #0d1b66;
+  --color-asset-rial-to: #2f4bd0;
+  --color-asset-usd-from: #0c3f28;
+  --color-asset-usd-to: #1f8a58;
+  --color-asset-gold-from: #2a1c05;
+  --color-asset-gold-to: #7a5310;
+  --color-asset-crypto-from: #1c1240;
+  --color-asset-crypto-to: #7a3fd0;
+
+  /* جزئیات کارت جیب */
+  --color-pocket-stud: #f4d58a;
+  --color-pocket-amber: #f59e0b;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }

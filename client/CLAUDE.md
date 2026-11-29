@@ -22,7 +22,7 @@ npm run lint        # eslint (flat config, eslint-config-next + typescript-eslin
 
 This package is an npm workspace (name `kif`): install and run the full gate from the repo root (`npm run typecheck && npm run lint && npm test && npm run build`). There is no client test runner yet (Vitest arrives in a later phase). `next.config.ts` pins `turbopack.root` and `outputFileTracingRoot` to the repo root, where the single lockfile lives.
 
-Lint: the legacy code violates several rules (non-null assertions, React Compiler rules such as `react-hooks/use-memo` and `set-state-in-effect`, some `jsx-a11y` rules). They are `warn` in `eslint.config.mjs` (`legacyWarn`). Don't add new violations, and promote a rule to `error` once its warnings are gone. `tsconfig.json` has `noUncheckedIndexedAccess` on and no `allowJs`.
+Lint: the legacy code violates several rules (non-null assertions, React Compiler rules such as `react-hooks/use-memo` and `set-state-in-effect`); all `jsx-a11y` rules are `error` since Phase 2. They are `warn` in `eslint.config.mjs` (`legacyWarn`). Don't add new violations, and promote a rule to `error` once its warnings are gone. `tsconfig.json` has `noUncheckedIndexedAccess` on and no `allowJs`.
 
 ## Language and copy
 
@@ -54,9 +54,9 @@ All user-facing strings are Persian, written in informal spoken tone. The `persi
 - The admin panel is not part of this app; it lives in the separate `admin/` app (DEVELOPMENT_PLAN.md §6).
 
 **UI layer.**
-- `src/app/` is a flat set of client-component pages (`/home`, `/topup`, `/withdraw`, `/move`, `/convert`, `/gold`, `/crypto`, `/pay`, `/scan`, `/gift`, `/give`, `/auto`, `/verify`, `/migration`, `/org`, ...), plus dynamic routes `assets/[id]`, `assets/[id]/trade`, `pockets/[id]`, `pockets/[id]/move`, `activity/[id]`.
-- `components/Shell.tsx` is the auth and navigation gate. `/` (landing) renders bare, `/login` bare, and everything else requires `state.signedIn` (otherwise it redirects to `/`). It also shows a splash until `ready` (localStorage hydrated), and provides the top bar and mobile bottom tabs. `app/template.tsx` adds the page-enter animation.
-- `components/ui.tsx` holds the shared primitives (`Page`, `PageHead`, `Sheet`, `Field`, `AmountInput`, `SourcePicker`, `Invoice`, `Receipt`, `Blocker`, `Banner`, `Pill`, `TxRow`, `StateBar`, ...).
+- `src/app/` has two route groups: `(public)` (landing, `/login`, which has its own `LoginGate`) and `(app)` (everything behind sign-in, wrapped by `features/shell/AppShell` in `(app)/layout.tsx`). Root has `error.tsx`, `global-error.tsx`, `not-found.tsx`. Pages are client components (`/home`, `/topup`, `/withdraw`, `/move`, `/convert`, `/gold`, `/crypto`, `/pay`, `/scan`, `/gift`, `/give`, `/auto`, `/verify`, `/migration`, `/org`, ...), plus dynamic routes `assets/[id]`, `assets/[id]/trade`, `pockets/[id]`, `pockets/[id]/move`, `activity/[id]`.
+- `features/shell/AppShell` is the auth and navigation gate for `(app)`: splash until `ready`, redirect to `/` when not signed in, top bar, mobile tabs and the account drawer. Navigation lists live in `lib/nav.ts`. `app/template.tsx` adds the page-enter animation.
+- `components/ui/*` holds the dumb primitives (see `components/ui/README.md`: check it before writing any UI). Domain components live in `features/` (`operations`: Invoice/Receipt/Blocker; `wallet`: SourcePicker/HoldingSelect/StateBar; `activity`: TxRow, `tx-meta.ts`, tags, CSV export; `pockets`; `assets`; `auth`; `shell`). ESLint enforces: `components/ui` imports no `features/`, store, seed or `lib/api`; `src/app/**` has no raw `<button>/<input>/<select>`; no hex colours in TSX under app, ui and features (add a token to `@theme`). Persian formatting is in `packages/fa-kit`, re-exported by `lib/format.ts`.
 - A typical operation page (see `app/withdraw/page.tsx`) follows this flow: `const key = useMemo(newKey, [])` → form → `check(...)` → `<Invoice>` review → `w.op(key, ...)` → `<Receipt>`/`<Blocker>` from the `Result`.
 - `lib/passkey.ts` wraps WebAuthn locally, with no server verification.
 - Theme tokens (lapis/firoozeh/ink/etc.) live in `@theme` in `globals.css`. Balance states are distinguished by texture as well as colour (`.st-*` classes).
