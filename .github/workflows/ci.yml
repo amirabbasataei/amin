@@ -56,7 +56,7 @@ jobs:
         run: PGPASSWORD=amin psql -h localhost -U amin -d amin -c "CREATE DATABASE amin_test"
       - name: Migrate
         run: npm run migrate -w amin-backend
-      - name: Seed reference data (twice: it must be idempotent)
+      - name: Seed reference data (run twice, it must be idempotent)
         run: |
           npm run seed:reference -w amin-backend
           npm run seed:reference -w amin-backend

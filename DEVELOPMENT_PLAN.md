@@ -766,7 +766,7 @@ None of these block the phases before the one listed.
 | 2 | Client: layout & UI primitives | C | ☑ | 916e002 |
 | 3 | Client: OperationFlow | C | ☑ | 0dc5126 |
 | 4 | Backend platform | B | ☑ | 3e15156 |
-| 5 | Domain schema & ledger v2 | B | ☑ | |
+| 5 | Domain schema & ledger v2 | B | ☑ | 6566dae |
 | 6 | Customer identity (OTP, sessions) | B | ☐ | |
 | 7 | Staff identity, RBAC, admin audit | B/A | ☐ | |
 | 8 | Admin app scaffold | A | ☐ | |
