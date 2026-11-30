@@ -768,7 +768,7 @@ None of these block the phases before the one listed.
 | 4 | Backend platform | B | ☑ | 3e15156 |
 | 5 | Domain schema & ledger v2 | B | ☑ | 6566dae |
 | 6 | Customer identity (OTP, sessions) | B | ☑ | 6acc306 |
-| 7 | Staff identity, RBAC, admin audit | B/A | ☑ | (see session log) |
+| 7 | Staff identity, RBAC, admin audit | B/A | ☑ | 285d945 |
 | 8 | Admin app scaffold | A | ☐ | |
 | 9 | Passkeys & step-up | B/C | ☐ | |
 | 10 | KYC & bank accounts | B | ☐ | |
