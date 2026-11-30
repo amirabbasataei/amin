@@ -179,7 +179,10 @@ setenv REDIS_URL_TEST "$REDIS_URL"
 setenv COOKIE_SECRET "$secret"
 setenv SMS_PROVIDER fake
 ok ".env configured (SMS_PROVIDER=fake, tests use $DB_TEST)"
+# The backend scripts read their settings from the environment, so export the file. The root checks below
+# run through NOENV so NODE_ENV/PORT do not leak into the client build or Jest.
 set -a; . "$ENVF"; set +a
+NOENV="env -u NODE_ENV -u PORT"
 APP_URL="postgres://amin_app:$PG_APP_PASS@$PG_HOST:$PG_PORT/$DB_NAME"
 
 # ---------------------------------------------------------------- 5. install deps + migrate + seed
@@ -207,17 +210,21 @@ check "amin_app can SELECT ledger_entries" appsql "select count(*) from ledger_e
 
 # ---------------------------------------------------------------- 7. root gate
 step "7. Root gate: typecheck, lint, test, build"
-check "npm run typecheck" npm run typecheck
-check "npm run lint" npm run lint
-check "npm test (with REDIS_URL_TEST: Redis specs run)" npm test
-check "npm run build" npm run build
+# A stale client/.next (from an earlier `next dev`) makes tsc fail on old generated route types.
+rm -rf client/.next
+# Same public variables CI uses; the client build refuses to run without them.
+export NEXT_PUBLIC_API_URL="http://localhost:${PORT:-4000}" NEXT_PUBLIC_AMIAN_URL="https://amian.example" NEXT_PUBLIC_KARIMAN_URL="https://kariman.example"
+check "npm run typecheck" $NOENV npm run typecheck
+check "npm run lint" $NOENV npm run lint
+check "npm test (with REDIS_URL_TEST: Redis specs run)" $NOENV npm test
+check "npm run build" $NOENV npm run build
 if grep -qiE 'skipped|todo' "$LOG_DIR/npm_test_with_REDIS_URL_TEST_Redis_specs_run_.log" 2>/dev/null; then
   warn "some tests were skipped; see .verify-logs/npm_test_with_REDIS_URL_TEST_Redis_specs_run_.log"
 fi
 
 # ---------------------------------------------------------------- 8. redis-specific
 step "8. Redis / BullMQ"
-check "BullMQ spike" npm run spike:bullmq -w amin-backend
+REDIS_URL="$REDIS_URL" check "BullMQ spike (120 s limit)" timeout 120 npm run spike:bullmq -w amin-backend
 
 # ---------------------------------------------------------------- 9. contracts drift
 step "9. Contracts drift"
