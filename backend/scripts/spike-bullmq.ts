@@ -22,7 +22,10 @@ async function main() {
   );
 
   const queue = new Queue(name, { connection });
-  const events = new QueueEvents(name, { connection: connection.duplicate() });
+  // BullMQ does not close connections it is handed, so keep the duplicates and disconnect them at the end.
+  const eventsConnection = connection.duplicate();
+  const workerConnection = connection.duplicate();
+  const events = new QueueEvents(name, { connection: eventsConnection });
   await events.waitUntilReady();
 
   let attempts = 0;
@@ -35,7 +38,7 @@ async function main() {
       }
       return { echoed: job.data };
     },
-    { connection: connection.duplicate() },
+    { connection: workerConnection },
   );
   await worker.waitUntilReady();
 
@@ -70,6 +73,8 @@ async function main() {
   await queue.obliterate({ force: true });
   await queue.close();
   connection.disconnect();
+  eventsConnection.disconnect();
+  workerConnection.disconnect();
   console.log("PASS: BullMQ spike");
 }
 

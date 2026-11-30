@@ -228,7 +228,7 @@ fi
 # ---------------------------------------------------------------- 8. redis-specific
 step "8. Redis / BullMQ"
 # The spike prints "PASS: BullMQ spike" and should then exit; a hang after PASS is reported as a warning.
-SPIKE_LOG="$LOG_DIR/BullMQ_spike__120_s_limit_.log"
+SPIKE_LOG="$LOG_DIR/BullMQ_spike__120_s_limit__.log"
 if REDIS_URL="$REDIS_URL" check "BullMQ spike (120 s limit)" timeout 120 npm run spike:bullmq -w amin-backend; then :
 elif grep -q "PASS: BullMQ spike" "$SPIKE_LOG" 2>/dev/null; then
   for i in "${!FAIL[@]}"; do [[ "${FAIL[$i]}" == "BullMQ spike (120 s limit)"* ]] && unset 'FAIL[i]'; done
@@ -281,7 +281,7 @@ CODE="$(grep -aoE "one-time code for \\$E164: [0-9]{6}" "$LOG_DIR/server.log" | 
 c="$(post /auth/otp/request "{\"phone\":\"$PHONE\"}" "$tok")"; [ "$c" = 429 ] && ok "resend cooldown enforced (429)" || warn "second request inside cooldown returned $c ($(grep -o '"code":"[A-Z_]*"' "$LOG_DIR/last.json")); expected 429"
 unk="$(post /auth/otp/request '{"phone":"09351112233"}' "$tok")"
 [[ "$unk" = 200 || "$unk" = 202 || "$unk" = 204 ]] && ok "unknown phone gets a normal accepted response ($unk)" || bad "unknown phone returned $unk"
-c="$(post /auth/legacy-link '{}' "$tok")"; [ "$c" = 501 ] && ok "legacy-link -> 501" || warn "legacy-link returned $c (expected 501): $(cat "$LOG_DIR/last.json")"
+c="$(post /auth/legacy-link "{\"phone\":\"$PHONE\"}" "$tok")"; [ "$c" = 501 ] && ok "legacy-link -> 501" || warn "legacy-link returned $c (expected 501): $(cat "$LOG_DIR/last.json")"
 
 c="$(post /auth/otp/verify "{\"phone\":\"$PHONE\",\"code\":\"000000\"}" "$tok")"; [[ "$c" = 400 || "$c" = 401 ]] && ok "wrong code rejected ($c)" || bad "wrong code returned $c"
 HDRS="$LOG_DIR/verify.headers"
@@ -313,7 +313,6 @@ redis_keys="$(rcli --scan | head -50)"
 if echo "$redis_keys" | grep -q "$PHONE"; then bad "raw phone number found in a Redis key"; else ok "no raw phone number in Redis key names"; fi
 if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -q "$CODE"; then bad "raw OTP code found in Redis values"; else ok "no raw OTP code in Redis values"; fi
 code="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/me")"; [ "$code" = 401 ] && ok "GET /me without cookie -> 401" || bad "/me without cookie returned $code"
-code="$(post /auth/legacy-link '{}' k-legacy "$tok")"; [ "$code" = 501 ] && ok "legacy-link -> 501" || warn "legacy-link returned $code (expected 501; may need a session)"
 kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; trap - EXIT
 grep -qiE 'fatal|unhandled' "$LOG_DIR/server.log" && bad "server log contains fatal/unhandled errors" || ok "no fatal errors in server log"
 
