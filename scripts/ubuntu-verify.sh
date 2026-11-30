@@ -195,10 +195,12 @@ check "migrate (first run)" npm run migrate -w amin-backend
 check "migrate (second run is a no-op)" npm run migrate -w amin-backend
 psql_super -c "ALTER ROLE amin_app LOGIN PASSWORD '$PG_APP_PASS'" >/dev/null 2>&1 \
   && check "grant:app-role" npm run grant:app-role -w amin-backend || bad "could not enable amin_app login"
+count_users() { psql_as "$PG_OWNER" "$PG_OWNER_PASS" "$DB_NAME" -c 'select count(*) from users' 2>/dev/null; }
+users_before="$(count_users)"   # a re-run already has the user created by the previous login test
 check "seed:reference (first run)" npm run seed:reference -w amin-backend
 check "seed:reference (second run, idempotent)" npm run seed:reference -w amin-backend
-users="$(psql_as "$PG_OWNER" "$PG_OWNER_PASS" "$DB_NAME" -c 'select count(*) from users' 2>/dev/null)"
-[ "$users" = 0 ] && ok "seed created no users" || bad "users table has '$users' rows after seed (expected 0)"
+users="$(count_users)"
+[ -n "$users" ] && [ "$users" = "$users_before" ] && ok "seed created no users ($users before and after)" || bad "seed changed the users table: $users_before -> $users"
 
 # ---------------------------------------------------------------- 6. DB role/append-only checks
 step "6. Append-only and role privileges (connected as amin_app)"
@@ -314,7 +316,7 @@ if echo "$redis_keys" | grep -q "$PHONE"; then bad "raw phone number found in a 
 if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -q "$CODE"; then bad "raw OTP code found in Redis values"; else ok "no raw OTP code in Redis values"; fi
 code="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/me")"; [ "$code" = 401 ] && ok "GET /me without cookie -> 401" || bad "/me without cookie returned $code"
 kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; trap - EXIT
-grep -qiE 'fatal|unhandled' "$LOG_DIR/server.log" && bad "server log contains fatal/unhandled errors" || ok "no fatal errors in server log"
+if grep -qiE 'fatal|unhandled' "$LOG_DIR/server.log"; then bad "server log contains fatal/unhandled errors: $(grep -aiE 'fatal|unhandled' "$LOG_DIR/server.log" | head -3 | cut -c1-300 | tr '\n' '|')"; else ok "no fatal errors in server log"; fi
 
 # ---------------------------------------------------------------- 11. repeat runs
 if [ $QUICK -eq 0 ]; then
