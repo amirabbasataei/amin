@@ -11,6 +11,7 @@ cp .env.example .env
 docker compose up -d   # optional, skip if Postgres is installed natively
 npm run migrate
 npm run seed:reference # assets, rules, fees, KYC limits, system accounts (placeholders; idempotent)
+npm run staff:create-superadmin   # the first admin account (interactive; also set ENCRYPTION_KEY in .env first)
 npm run start:dev      # public http://localhost:4000/health, admin http://127.0.0.1:4001/admin/health
 npm test               # unit tests, plus ledger integration tests when DATABASE_URL_TEST is set
 npm run typecheck
@@ -30,9 +31,10 @@ Migrations and `seed:reference` run as the database owner (`DATABASE_URL_MIGRATE
 - `src/platform/`: problem+json errors, request ids and logging, clock (Tehran days), Redis, job queue, HTTP idempotency, CSRF and the OpenAPI builder (see `CLAUDE.md`).
 - `src/public/`, `src/admin/`: the roots of the two listeners (public on `PORT`, admin on `ADMIN_PORT`).
 - `test/`: the e2e harness (`fastify.inject` against the real apps) and Redis-backed specs.
-- `src/auth/`: stubs (501) for OTP and session endpoints.
+- `src/identity/`: customer sign-in (one-time codes by SMS), sessions and `/me` (public app).
+- `src/staff/`: staff sign-in (password + TOTP), roles and permissions, staff administration and the admin audit interceptor (admin app); `src/platform/crypto/` seals the TOTP secrets; `src/admin/ip-allowlist.ts` implements `ADMIN_ALLOWED_CIDRS`.
 - `src/config/env.ts`: validated environment, fails fast at boot.
 
 ## Not built yet
 
-Sessions (Redis), OTP delivery, WebAuthn, staff auth, wallet read endpoints, quotes, PSP callbacks, and the rules engine port of `check()`.
+WebAuthn, wallet read endpoints, quotes, PSP callbacks, and the rules engine port of `check()`.

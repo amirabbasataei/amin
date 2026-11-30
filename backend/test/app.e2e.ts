@@ -26,6 +26,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     CLIENT_ORIGIN: ALLOWED_ORIGIN,
     ADMIN_ORIGIN,
     COOKIE_SECRET: "e2e-only-cookie-secret-e2e-only-cookie-secret",
+    ENCRYPTION_KEY: "0123456789abcdef".repeat(4),
     LOG_LEVEL: "silent",
     ...overrides,
   });

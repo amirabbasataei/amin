@@ -258,7 +258,10 @@ describe("listeners (no database needed)", () => {
     const doc = (await admin.inject({ method: "GET", url: "/admin/openapi.json" })).json<{
       paths: Record<string, unknown>;
     }>();
-    expect(Object.keys(doc.paths)).toEqual(["/admin/csrf", "/admin/health"]);
+    // The staff routes (Phase 7) are in the admin document, and none of them in the public one below.
+    expect(Object.keys(doc.paths)).toEqual(
+      expect.arrayContaining(["/admin/csrf", "/admin/health", "/admin/me", "/admin/auth/login"]),
+    );
     const pubDoc = (await pub.inject({ method: "GET", url: "/openapi.json" })).json<{
       paths: Record<string, unknown>;
     }>();

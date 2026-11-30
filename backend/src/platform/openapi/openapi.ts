@@ -12,7 +12,7 @@ export interface OpenApiOptions {
   version: string;
   /**
    * Name of the session cookie. When set, every route that is not `@Public()` is documented as needing
-   * it (`security` and a 401 response). Left unset for the admin document until Phase 7.
+   * it (`security` and a 401 response). Both documents set it.
    */
   sessionCookie?: string;
 }
@@ -125,7 +125,7 @@ export function buildOpenApi(app: INestApplication, options: OpenApiOptions): Js
           in: "cookie",
           name: options.sessionCookie,
           description:
-            "Opaque session id set by `POST /auth/otp/verify` (HttpOnly, SameSite=Strict). Browsers send it by themselves; front-ends never read it.",
+            "Opaque session id set at sign-in (HttpOnly, SameSite=Strict). Browsers send it by themselves; front-ends never read it.",
         },
       }
     : undefined;

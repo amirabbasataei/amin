@@ -773,7 +773,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "__Host-kif_sid",
-        "description": "Opaque session id set by `POST /auth/otp/verify` (HttpOnly, SameSite=Strict). Browsers send it by themselves; front-ends never read it."
+        "description": "Opaque session id set at sign-in (HttpOnly, SameSite=Strict). Browsers send it by themselves; front-ends never read it."
       }
     },
     "schemas": {
@@ -811,11 +811,21 @@
               "ACCOUNT_SUSPENDED",
               "SMS_UNAVAILABLE",
               "APPROVAL_SELF_FORBIDDEN",
+              "INVALID_CREDENTIALS",
+              "TOTP_REQUIRED",
+              "TOTP_INVALID",
+              "TOTP_ALREADY_ENROLLED",
+              "STAFF_LOCKED",
+              "PASSWORD_POLICY",
+              "PASSWORD_CHANGE_REQUIRED",
+              "REAUTH_REQUIRED",
+              "IP_NOT_ALLOWED",
               "VALIDATION",
               "BAD_REQUEST",
               "UNAUTHENTICATED",
               "FORBIDDEN",
               "NOT_FOUND",
+              "CONFLICT",
               "CSRF_INVALID",
               "RATE_LIMITED",
               "IDEMPOTENCY_KEY_REQUIRED",

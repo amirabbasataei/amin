@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { parseCidrs } from "../admin/ip-allowlist";
+import { parseEncryptionKey } from "../platform/crypto/crypto.service";
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -11,6 +13,34 @@ const schema = z.object({
   CLIENT_ORIGIN: z.string().url(),
   ADMIN_ORIGIN: z.string().url().default("http://localhost:3200"),
   COOKIE_SECRET: z.string().min(32),
+  /**
+   * 32 random bytes (64 hex or 44 base64 characters) for AES-256-GCM at rest (staff TOTP secrets) and the
+   * keyed hash of recovery codes. Generate with `openssl rand -base64 32`. Losing it locks every staff
+   * member out of their authenticator; changing it requires re-enrolling them.
+   */
+  ENCRYPTION_KEY: z.string().refine((v) => {
+    try {
+      parseEncryptionKey(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "must be 32 bytes as 64 hex or 44 base64 characters"),
+  /**
+   * Optional comma-separated CIDRs (`10.0.0.0/8,192.168.1.5,fd00::/8`). When set, the admin listener
+   * answers 403 to every other client address. Empty or unset: no address restriction.
+   */
+  ADMIN_ALLOWED_CIDRS: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      try {
+        return parseCidrs(v ?? "");
+      } catch (err) {
+        ctx.addIssue({ code: "custom", message: (err as Error).message });
+        return z.NEVER;
+      }
+    }),
   /** Publish outbox events to the job queue from this process (public app). Turn off to run no relay. */
   OUTBOX_RELAY: z
     .enum(["true", "false"])

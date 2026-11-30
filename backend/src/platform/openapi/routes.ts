@@ -1,4 +1,4 @@
-﻿import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants";
+import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants";
 import { RequestMethod, type INestApplication, type Type } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
 import {
@@ -24,6 +24,8 @@ export interface RouteInfo {
   /** Set by `@Public(reason)`: the route works without a customer session. */
   publicReason: string | undefined;
   httpCode: number | undefined;
+  /** Any other route metadata by key (handler first, then controller); for access-rule tests. */
+  meta(key: string): unknown;
 }
 
 const METHOD_NAMES: Record<number, string> = {
@@ -78,6 +80,7 @@ export function listRoutes(app: INestApplication): RouteInfo[] {
           skipCsrfReason: get<string>(SKIP_CSRF_META),
           publicReason: get<string>(PUBLIC_META),
           httpCode: Reflect.getMetadata(HTTP_CODE_METADATA, handler) as number | undefined,
+          meta: (key: string) => get<unknown>(key),
         });
       }
     }

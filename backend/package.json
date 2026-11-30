@@ -15,6 +15,8 @@
     "migrate": "tsx scripts/migrate.ts",
     "seed:reference": "tsx scripts/seed-reference.ts",
     "grant:app-role": "tsx scripts/grant-app-role.ts",
+    "staff:create-superadmin": "tsx scripts/staff-create-superadmin.ts",
+    "staff:totp-code": "tsx scripts/totp-code.ts",
     "lint": "eslint .",
     "spike:bullmq": "tsx scripts/spike-bullmq.ts",
     "contracts": "tsx scripts/contracts.ts"
@@ -26,6 +28,9 @@
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
     "@nestjs/platform-fastify": "11.2.12",
+    "@node-rs/argon2": "2.2.2",
+    "@otplib/core": "13.6.0",
+    "@otplib/totp": "13.6.0",
     "bullmq": "6.7.10",
     "ioredis": "6.1.0",
     "pg": "8.23.1",

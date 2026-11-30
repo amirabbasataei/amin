@@ -19,6 +19,7 @@ env:
   REDIS_URL: redis://localhost:6379
   CLIENT_ORIGIN: http://localhost:3100
   COOKIE_SECRET: ci-only-cookie-secret-ci-only-cookie-secret
+  ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
   # Public client variables (client/src/lib/env.ts fails the build without them).
   NEXT_PUBLIC_API_URL: http://localhost:4000
   NEXT_PUBLIC_AMIAN_URL: https://amian.example

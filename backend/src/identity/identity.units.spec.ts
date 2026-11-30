@@ -10,6 +10,7 @@ const baseEnv = {
   REDIS_URL: "redis://localhost:6379",
   CLIENT_ORIGIN: "http://localhost:3100",
   COOKIE_SECRET: "unit-test-cookie-secret-unit-test-cookie-secret",
+  ENCRYPTION_KEY: "0123456789abcdef".repeat(4),
 };
 
 describe("normalizeIranMobile", () => {

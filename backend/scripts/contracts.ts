@@ -9,6 +9,7 @@ process.env.DATABASE_URL ??= "postgres://contracts:contracts@localhost:5432/cont
 process.env.REDIS_URL ??= "redis://localhost:6379";
 process.env.CLIENT_ORIGIN ??= "http://localhost:3100";
 process.env.COOKIE_SECRET ??= "contracts-generation-only-not-a-secret";
+process.env.ENCRYPTION_KEY ??= "0123456789abcdef".repeat(4); // generation only, not a secret
 process.env.LOG_LEVEL = "silent";
 process.env.NODE_ENV = "development";
 

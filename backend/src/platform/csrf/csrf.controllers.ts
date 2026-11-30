@@ -25,6 +25,7 @@ export class PublicCsrfController {
 
 /** `GET /admin/csrf` on the admin listener (its own cookie and token). */
 @Controller("admin/csrf")
+@Public("Needed before sign-in, and again after sign-in or sign-out changes the session")
 export class AdminCsrfController {
   constructor(private readonly csrf: CsrfService) {}
 

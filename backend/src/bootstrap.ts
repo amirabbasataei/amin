@@ -7,6 +7,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import type { Redis } from "ioredis";
 import { AdminModule } from "./admin/admin.module";
+import { ipAllowlistHook } from "./admin/ip-allowlist";
 import { loadEnv, type Env } from "./config/env";
 import { DomainError } from "./platform/errors/domain-error";
 import { buildLoggerOptions } from "./platform/http/logging";
@@ -33,6 +34,7 @@ export const OPENAPI_INFO: Record<
     title: "Amin admin API",
     description: "Staff API, served only on the internal admin listener.",
     path: "/admin/openapi.json",
+    sessionCookie: "__Host-amin_admin_sid",
   },
 };
 
@@ -60,6 +62,14 @@ export async function configureApp(
   const { env, audience } = config;
   const redis = app.get<Redis | null>(REDIS, { strict: false });
 
+  // First hook on the admin listener: a client outside ADMIN_ALLOWED_CIDRS never reaches rate limiting, CSRF,
+  // sessions or routing.
+  if (audience === "admin" && env.ADMIN_ALLOWED_CIDRS.entries.length > 0) {
+    app
+      .getHttpAdapter()
+      .getInstance()
+      .addHook("onRequest", ipAllowlistHook(env.ADMIN_ALLOWED_CIDRS));
+  }
   await app.register(helmet);
   await app.register(cookie, { secret: env.COOKIE_SECRET });
   // Coarse global limit; auth endpoints get their own stricter limits. Counters live in Redis so

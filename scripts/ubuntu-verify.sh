@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-6.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-7.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -175,6 +175,9 @@ setenv() { # setenv KEY VALUE
 }
 secret="$(grep -E '^COOKIE_SECRET=' "$ENVF" | cut -d= -f2-)"
 if [ -z "$secret" ] || [[ "$secret" == change-me* ]]; then secret="$(openssl rand -hex 32 2>/dev/null || head -c 48 /dev/urandom | base64 | tr -d '=+/\n')"; fi
+enc="$(grep -E '^ENCRYPTION_KEY=' "$ENVF" | cut -d= -f2-)"
+if [ -z "$enc" ] || [[ "$enc" == change-me* ]]; then enc="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"; fi
+setenv ENCRYPTION_KEY "$enc"
 setenv DATABASE_URL "postgres://$PG_OWNER:$PG_OWNER_PASS@$PG_HOST:$PG_PORT/$DB_NAME"
 setenv DATABASE_URL_TEST "postgres://$PG_OWNER:$PG_OWNER_PASS@$PG_HOST:$PG_PORT/$DB_TEST"
 setenv REDIS_URL "$REDIS_URL"
@@ -211,6 +214,11 @@ check "amin_app can SELECT ledger_entries" appsql "select count(*) from ledger_e
 ! appsql "delete from ledger_entries" >/dev/null 2>&1 && ok "amin_app cannot DELETE ledger_entries" || bad "amin_app CAN delete ledger_entries"
 ! appsql "update audit_log set id=id" >/dev/null 2>&1 && ok "amin_app cannot UPDATE audit_log" || bad "amin_app CAN update audit_log"
 ! appsql "delete from audit_log" >/dev/null 2>&1 && ok "amin_app cannot DELETE audit_log" || bad "amin_app CAN delete audit_log"
+check "amin_app can SELECT staff_users" appsql "select count(*) from staff_users"
+! appsql "delete from staff_users" >/dev/null 2>&1 && ok "amin_app cannot DELETE staff_users" || bad "amin_app CAN delete staff_users"
+! appsql "update staff_roles set name_en = name_en" >/dev/null 2>&1 && ok "amin_app cannot UPDATE staff_roles (the matrix is a migration)" || bad "amin_app CAN update staff_roles"
+! appsql "insert into staff_role_permissions (role_id, permission) values ('support', 'staff.manage')" >/dev/null 2>&1 && ok "amin_app cannot grant permissions to a role" || bad "amin_app CAN insert staff_role_permissions"
+! appsql "delete from staff_sessions" >/dev/null 2>&1 && ok "amin_app cannot DELETE staff_sessions" || bad "amin_app CAN delete staff_sessions"
 ! appsql "drop table ledger_entries" >/dev/null 2>&1 && ok "amin_app cannot DROP tables" || bad "amin_app CAN drop tables"
 
 # ---------------------------------------------------------------- 7. root gate
@@ -315,7 +323,137 @@ redis_keys="$(rcli --scan | head -50)"
 if echo "$redis_keys" | grep -q "$PHONE"; then bad "raw phone number found in a Redis key"; else ok "no raw phone number in Redis key names"; fi
 if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -q "$CODE"; then bad "raw OTP code found in Redis values"; else ok "no raw OTP code in Redis values"; fi
 code="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/me")"; [ "$code" = 401 ] && ok "GET /me without cookie -> 401" || bad "/me without cookie returned $code"
+
+# ---- 10b. Admin listener: staff sign-in with password + TOTP, RBAC, audit (Phase 7)
+step "10b. Admin listener (staff identity)"
+AORIGIN="${ADMIN_ORIGIN:-http://localhost:3200}"
+AJ="$LOG_DIR/admin-jar"            # one cookie jar per "browser": $AJ-<name>.txt
+ajar() { echo "$AJ-$1.txt"; }
+# acurl <jar> <method> <path> [json] [csrf-token] -> HTTP status; body in last.json, headers in last.headers
+acurl() {
+  local jar; jar="$(ajar "$1")"; local m="$2" p="$3" body="${4-}" tok="${5-}"
+  [ -n "$body" ] || body='{}'
+  if [ "$m" = GET ]; then
+    curl -s -D "$LOG_DIR/last.headers" -o "$LOG_DIR/last.json" -w '%{http_code}' -c "$jar" -b "$jar" "$ADM$p"
+  else
+    curl -s -D "$LOG_DIR/last.headers" -o "$LOG_DIR/last.json" -w '%{http_code}' -c "$jar" -b "$jar" -X "$m" "$ADM$p" \
+      -H "Origin: $AORIGIN" ${tok:+-H "x-csrf-token: $tok"} -H "Idempotency-Key: $(uuid)" \
+      -H 'content-type: application/json' -d "$body"
+  fi
+}
+jfield() { sed -n "s/.*\"$1\"[ ]*:[ ]*\"\([^\"]*\)\".*/\1/p" "$LOG_DIR/last.json" | head -1; }
+acsrf() { rm -f "$(ajar "$1")"; curl -s -c "$(ajar "$1")" -b "$(ajar "$1")" "$ADM/admin/csrf" | csrf_from; }
+totp_now() { (cd backend && printf %s "$1" | npx --no-install tsx scripts/totp-code.ts); }
+
+V_SUFFIX="$(openssl rand -hex 4)"
+V_LOGIN="verify-admin-$V_SUFFIX@example.org"
+V_PASS="$(openssl rand -hex 12)-Aa9"       # random on every run; there is no default account anywhere
+V_SUPPORT="verify-support-$V_SUFFIX@example.org"
+V_SUPPORT_PASS="$(openssl rand -hex 12)-Bb7"
+V_SUPPORT_NEW="$(openssl rand -hex 12)-Cc5"
+
+# The only bootstrap path, run non-interactively; it is refused in production and logs nothing secret.
+STAFF_BOOTSTRAP_PASSWORD="$V_PASS" check "staff:create-superadmin (non-interactive, throwaway account)" \
+  npm run staff:create-superadmin -w amin-backend -- --login "$V_LOGIN" --name "Verify Admin" --password-from-env
+! NODE_ENV=production STAFF_BOOTSTRAP_PASSWORD="$V_PASS" npm run staff:create-superadmin -w amin-backend -- --login "x$V_LOGIN" --name "X" --password-from-env >/dev/null 2>&1 \
+  && ok "staff:create-superadmin --password-from-env is refused in production" || bad "staff:create-superadmin --password-from-env worked with NODE_ENV=production"
+
+# 1. password only -> partial session -> 401 everywhere
+tok="$(acsrf root)"; [ -n "$tok" ] && ok "GET /admin/csrf returned a token" || bad "no admin CSRF token"
+c="$(acurl root POST /admin/auth/login '{"login":"'"$V_LOGIN"'","password":"'"$V_PASS"'"}' "")"; [ "$c" = 403 ] && ok "admin login without a CSRF token -> 403" || bad "admin login without CSRF returned $c"
+c="$(acurl root POST /admin/auth/login '{"login":"'"$V_LOGIN"'","password":"Wrong-Password-1x"}' "$tok")"; [ "$c" = 401 ] && ok "wrong password -> 401" || bad "wrong password returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(acurl root POST /admin/auth/login '{"login":"nobody-'"$V_SUFFIX"'@example.org","password":"Wrong-Password-1x"}' "$tok")"; [ "$c" = 401 ] && ok "unknown login -> 401 (same answer)" || bad "unknown login returned $c"
+c="$(acurl root POST /admin/auth/login '{"login":"'"$V_LOGIN"'","password":"'"$V_PASS"'"}' "$tok")"
+[ "$c" = 200 ] && ok "password accepted (partial session)" || bad "login returned $c: $(cat "$LOG_DIR/last.json")"
+[ "$(jfield next)" = enroll ] && ok "first sign-in is told to enrol an authenticator" || bad "next step was '$(jfield next)'"
+tokp="$(csrf_from < "$LOG_DIR/last.json")"
+sc="$(grep -ai '^set-cookie: \(__Host-\)\?amin_admin_sid=' "$LOG_DIR/last.headers")"
+if [ -z "$sc" ]; then bad "staff session cookie (amin_admin_sid) not set"; else
+  ok "staff session cookie set ($(echo "$sc" | sed -E 's/^[^:]*: ([^=]*)=.*/\1/' | tr -d '\r'))"
+  for flag in HttpOnly 'SameSite=Strict' 'Path=/'; do echo "$sc" | grep -qi "$flag" && ok "staff cookie flag $flag" || bad "staff cookie missing flag $flag"; done
+  echo "$sc" | grep -qi 'Domain=' && bad "staff cookie must not set Domain" || ok "staff cookie has no Domain"
+fi
+c="$(acurl root GET /admin/me)"; [ "$c" = 401 ] && ok "login without TOTP: GET /admin/me -> 401" || bad "partial session got $c from /admin/me"
+[ "$(jfield code)" = TOTP_REQUIRED ] && ok "...with code TOTP_REQUIRED" || bad "401 carried code '$(jfield code)'"
+c="$(acurl root GET /admin/staff)"; [ "$c" = 401 ] && ok "login without TOTP: GET /admin/staff -> 401" || bad "partial session got $c from /admin/staff"
+
+# 2. enrolment: this script plays the authenticator app
+c="$(acurl root POST /admin/auth/enroll '{}' "$tokp")"; SECRET="$(jfield secret)"
+[ "$c" = 200 ] && [ -n "$SECRET" ] && ok "enrolment started (secret returned once)" || bad "enroll returned $c"
+CODE1="$(totp_now "$SECRET")"; [ -n "$CODE1" ] && ok "computed the authenticator code" || bad "totp-code script produced nothing (see .verify-logs)"
+c="$(acurl root POST /admin/auth/enroll/confirm '{"code":"000000"}' "$tokp")"; [ "$c" = 401 ] && ok "wrong enrolment code -> 401" || bad "wrong enrolment code returned $c"
+c="$(acurl root POST /admin/auth/enroll/confirm '{"code":"'"$CODE1"'"}' "$tokp")"
+[ "$c" = 200 ] && ok "enrolment confirmed" || bad "enroll/confirm returned $c: $(cat "$LOG_DIR/last.json")"
+tokv="$(csrf_from < "$LOG_DIR/last.json")"
+[ -n "$tokv" ] && [ "$tokv" != "$tokp" ] && ok "verified session got a new csrfToken" || bad "csrfToken did not change on verification"
+mapfile -t RECOVERY < <(sed -n 's/.*"recoveryCodes":\[\([^]]*\)\].*/\1/p' "$LOG_DIR/last.json" | grep -o '[a-z2-9]\{5\}-[a-z2-9]\{5\}')
+[ "${#RECOVERY[@]}" -eq 10 ] && ok "ten recovery codes returned" || bad "got ${#RECOVERY[@]} recovery codes"
+c="$(acurl root GET /admin/me)"; [ "$c" = 200 ] && ok "verified session: GET /admin/me -> 200" || bad "/admin/me returned $c"
+echo "$(cat "$LOG_DIR/last.json")" | grep -q '"staff.manage"' && ok "/admin/me lists the role's permissions" || bad "permissions missing from /admin/me"
+c="$(acurl root GET /admin/staff)"; [ "$c" = 200 ] && ok "super_admin: GET /admin/staff -> 200" || bad "/admin/staff returned $c"
+pc="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/admin/me")"; [ "$pc" = 404 ] && ok "staff routes are absent on the public port" || bad "public port answered /admin/me with $pc"
+
+# 3. replay and single-use
+tok="$(acsrf replay)"; acurl replay POST /admin/auth/login '{"login":"'"$V_LOGIN"'","password":"'"$V_PASS"'"}' "$tok" >/dev/null; tokr="$(csrf_from < "$LOG_DIR/last.json")"
+c="$(acurl replay POST /admin/auth/totp '{"code":"'"$CODE1"'"}' "$tokr")"; [ "$c" = 401 ] && ok "TOTP replay of the enrolment code -> 401" || bad "replayed TOTP code returned $c"
+RC1="${RECOVERY[0]}"
+tok="$(acsrf rec1)"; acurl rec1 POST /admin/auth/login '{"login":"'"$V_LOGIN"'","password":"'"$V_PASS"'"}' "$tok" >/dev/null; tokr="$(csrf_from < "$LOG_DIR/last.json")"
+c="$(acurl rec1 POST /admin/auth/totp '{"code":"'"$RC1"'"}' "$tokr")"; [ "$c" = 200 ] && ok "a recovery code signs in" || bad "recovery code returned $c: $(cat "$LOG_DIR/last.json")"
+tok="$(acsrf rec2)"; acurl rec2 POST /admin/auth/login '{"login":"'"$V_LOGIN"'","password":"'"$V_PASS"'"}' "$tok" >/dev/null; tokr="$(csrf_from < "$LOG_DIR/last.json")"
+c="$(acurl rec2 POST /admin/auth/totp '{"code":"'"$RC1"'"}' "$tokr")"; [ "$c" = 401 ] && ok "the same recovery code a second time -> 401 (single use)" || bad "recovery code reused, got $c"
+
+# 4. RBAC: create a support member through the API, enrol, change password, hit a super_admin route
+c="$(acurl root POST /admin/staff '{"login":"'"$V_SUPPORT"'","fullName":"Verify Support","roleId":"support","initialPassword":"'"$V_SUPPORT_PASS"'"}' "$tokv")"
+[ "$c" = 201 ] && ok "super_admin created a support member" || bad "create staff returned $c: $(cat "$LOG_DIR/last.json")"
+tok="$(acsrf sup)"; acurl sup POST /admin/auth/login '{"login":"'"$V_SUPPORT"'","password":"'"$V_SUPPORT_PASS"'"}' "$tok" >/dev/null; toks="$(csrf_from < "$LOG_DIR/last.json")"
+acurl sup POST /admin/auth/enroll '{}' "$toks" >/dev/null; SSECRET="$(jfield secret)"
+acurl sup POST /admin/auth/enroll/confirm '{"code":"'"$(totp_now "$SSECRET")"'"}' "$toks" >/dev/null; toks="$(csrf_from < "$LOG_DIR/last.json")"
+c="$(acurl sup GET /admin/staff)"; [ "$c" = 403 ] && [ "$(jfield code)" = PASSWORD_CHANGE_REQUIRED ] && ok "new member must change the one-time password first (403)" || bad "support before password change: $c $(jfield code)"
+c="$(acurl sup POST /admin/me/password '{"currentPassword":"'"$V_SUPPORT_PASS"'","newPassword":"password1234"}' "$toks")"; [ "$c" = 400 ] && ok "a breached password is refused (400)" || bad "breached password returned $c"
+c="$(acurl sup POST /admin/me/password '{"currentPassword":"'"$V_SUPPORT_PASS"'","newPassword":"'"$V_SUPPORT_NEW"'"}' "$toks")"; [ "$c" = 204 ] && ok "member replaced the password" || bad "password change returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(acurl sup GET /admin/staff)"; [ "$c" = 403 ] && [ "$(jfield code)" = FORBIDDEN ] && ok "support lacks staff.manage: GET /admin/staff -> 403 FORBIDDEN" || bad "support got $c $(jfield code)"
+denied="$(ownersql "select count(*) from audit_log where action='admin.denied' and after->>'permission'='staff.manage'" | tr -d ' ')"
+[ "${denied:-0}" -ge 1 ] && ok "the denial was written to audit_log (admin.denied)" || bad "no admin.denied row in audit_log"
+reqs="$(ownersql "select count(*) from audit_log where action='admin.request' and actor_kind='staff'" | tr -d ' ')"
+[ "${reqs:-0}" -ge 3 ] && ok "admin requests are audited with actor = staff ($reqs rows)" || bad "too few admin.request audit rows: ${reqs:-none}"
+c="$(acurl root PUT "/admin/staff/$(ownersql "select id from staff_users where login='$V_SUPPORT'" | tr -d ' ')/role" '{"roleId":"auditor"}' "$tokv")"
+[ "$c" = 403 ] && [ "$(jfield code)" = REAUTH_REQUIRED ] && ok "a role change needs a fresh second factor first (403 REAUTH_REQUIRED)" || bad "role change without re-auth returned $c $(jfield code)"
+
+# 5. a later step of the authenticator is accepted once; that same code is then refused
+sleep $(( 30 - $(date +%s) % 30 + 1 ))
+CODE2="$(totp_now "$SECRET")"
+tok="$(acsrf next)"; acurl next POST /admin/auth/login '{"login":"'"$V_LOGIN"'","password":"'"$V_PASS"'"}' "$tok" >/dev/null; tokn="$(csrf_from < "$LOG_DIR/last.json")"
+[ "$(jfield next)" = totp ] && ok "an enrolled member is sent to the code step" || bad "next step was '$(jfield next)'"
+c="$(acurl next POST /admin/auth/totp '{"code":"'"$CODE2"'"}' "$tokn")"; [ "$c" = 200 ] && ok "the next authenticator code signs in" || bad "next code returned $c: $(cat "$LOG_DIR/last.json")"
+tokn="$(csrf_from < "$LOG_DIR/last.json")"
+c="$(acurl next POST /admin/auth/reauth '{"code":"'"$CODE2"'"}' "$tokn")"; [ "$c" = 401 ] && ok "that code is spent: re-auth with it -> 401" || bad "re-auth with a used code returned $c"
+sleep 31
+c="$(acurl next POST /admin/auth/reauth '{"code":"'"$(totp_now "$SECRET")"'"}' "$tokn")"; [ "$c" = 204 ] && ok "re-auth with a fresh code -> 204" || bad "re-auth returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(acurl next PUT "/admin/staff/$(ownersql "select id from staff_users where login='$V_SUPPORT'" | tr -d ' ')/role" '{"roleId":"auditor"}' "$tokn")"
+[ "$c" = 200 ] && ok "role change after re-auth -> 200" || bad "role change returned $c: $(cat "$LOG_DIR/last.json")"
+[ "$(ownersql "select count(*) from audit_log where action='staff.role_changed'" | tr -d ' ')" -ge 1 ] && ok "the role change is in audit_log (staff.role_changed)" || bad "no staff.role_changed audit row"
+c="$(acurl sup GET /admin/me)"; [ "$c" = 200 ] && echo "$(cat "$LOG_DIR/last.json")" | grep -q '"audit.read"' && ok "the new role applies to a live session at once" || bad "live session did not pick up the new role ($c)"
+
+# 6. logout, and what must never be at rest or in logs
+c="$(acurl next POST /admin/auth/logout '{}' "$tokn")"; [ "$c" = 204 ] && ok "admin logout -> 204" || bad "logout returned $c"
+c="$(acurl next GET /admin/me)"; [ "$c" = 401 ] && ok "session is dead after logout" || bad "/admin/me after logout returned $c"
+ownersql "select totp_secret_enc from staff_users where login='$V_LOGIN'" | grep -q "^v1:" && ok "TOTP secret is stored sealed (v1: AES-GCM)" || bad "totp_secret_enc is not sealed"
+ownersql "select totp_secret_enc||password_hash from staff_users" | grep -q "$SECRET" && bad "plain TOTP secret found in staff_users" || ok "no plain TOTP secret in staff_users"
+ownersql "select string_agg(code_hash, ',') from staff_recovery_codes" | grep -q "$RC1" && bad "plain recovery code found in the database" || ok "recovery codes are stored hashed"
+ownersql "select string_agg(coalesce(before::text,'')||coalesce(after::text,'')||coalesce(target_id,''), ',') from audit_log" | grep -qE "$V_PASS|$V_SUPPORT_PASS|$V_SUPPORT_NEW|$SECRET|$RC1" && bad "a password, secret or recovery code is in audit_log" || ok "no password, secret or recovery code in audit_log"
+if grep -qE "$V_PASS|$V_SUPPORT_PASS|$V_SUPPORT_NEW|$SECRET|$SSECRET|$RC1" "$LOG_DIR/server.log"; then bad "a staff password, secret or recovery code appears in server.log"; else ok "no staff secrets in server.log"; fi
+if rcli --scan | grep -q "$V_LOGIN"; then bad "raw staff login in a Redis key"; else ok "no raw staff login in Redis key names"; fi
+if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -qE "$SECRET|$CODE1|$CODE2|$RC1"; then bad "a TOTP secret, code or recovery code in Redis values"; else ok "no TOTP secret or code in Redis values"; fi
 kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; trap - EXIT
+
+# 7. ADMIN_ALLOWED_CIDRS (restart with a range that excludes this machine)
+( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development ADMIN_ALLOWED_CIDRS="203.0.113.0/24" node dist/main.js >"$LOG_DIR/server-cidr.log" 2>&1 & echo $! >"$LOG_DIR/server-cidr.pid" )
+SRV2="$(cat "$LOG_DIR/server-cidr.pid")"; trap 'kill "$SRV2" 2>/dev/null' EXIT
+for _ in $(seq 1 30); do curl -fs "$PUB/health" >/dev/null 2>&1 && break; sleep 1; done
+c="$(curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' "$ADM/admin/csrf")"
+[ "$c" = 403 ] && grep -q IP_NOT_ALLOWED "$LOG_DIR/last.json" && ok "ADMIN_ALLOWED_CIDRS: an address outside the range gets 403 IP_NOT_ALLOWED" || bad "ADMIN_ALLOWED_CIDRS did not block (got $c)"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$PUB/health")" = 200 ] && ok "the public port ignores ADMIN_ALLOWED_CIDRS" || bad "public port affected by ADMIN_ALLOWED_CIDRS"
+kill "$SRV2" 2>/dev/null; wait "$SRV2" 2>/dev/null; trap - EXIT
 if grep -qiE 'fatal|unhandled' "$LOG_DIR/server.log"; then bad "server log contains fatal/unhandled errors: $(grep -aiE 'fatal|unhandled' "$LOG_DIR/server.log" | head -3 | cut -c1-300 | tr '\n' '|')"; else ok "no fatal errors in server log"; fi
 
 # ---------------------------------------------------------------- 11. repeat runs
