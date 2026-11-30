@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-6.
+#
+#   bash scripts/ubuntu-verify.sh            # everything
+#   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
+#   bash scripts/ubuntu-verify.sh --quick        # skip the 3x repeat and TZ runs
+#
+# Safe to re-run. It never touches a database other than `amin` and `amin_test` on the local server.
+# It needs sudo for apt and for creating the Postgres user and databases.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+INSTALL=1; QUICK=0
+for a in "$@"; do
+  case "$a" in
+    --no-install) INSTALL=0 ;;
+    --quick) QUICK=1 ;;
+    *) echo "unknown option: $a"; exit 2 ;;
+  esac
+done
+
+# Local-only development credentials. Change them with env vars if you like.
+PG_OWNER="${PG_OWNER:-amin}"
+PG_OWNER_PASS="${PG_OWNER_PASS:-amin}"
+PG_APP_PASS="${PG_APP_PASS:-amin_app_dev}"
+DB_NAME="amin"; DB_TEST="amin_test"
+PG_HOST=localhost; PG_PORT=5432
+REDIS_URL="${REDIS_URL:-redis://localhost:6379}"
+LOG_DIR="$ROOT/.verify-logs"; mkdir -p "$LOG_DIR"
+
+PASS=(); FAIL=(); WARN=()
+c_ok=$'\e[32m'; c_bad=$'\e[31m'; c_warn=$'\e[33m'; c_dim=$'\e[2m'; c_off=$'\e[0m'
+step() { echo; echo "${c_dim}==>${c_off} $*"; }
+ok()   { PASS+=("$1"); echo "  ${c_ok}PASS${c_off} $1"; }
+bad()  { FAIL+=("$1"); echo "  ${c_bad}FAIL${c_off} $1"; }
+warn() { WARN+=("$1"); echo "  ${c_warn}WARN${c_off} $1"; }
+# check "name" cmd...   (output goes to the log; the name is reported)
+check() {
+  local name="$1"; shift
+  local log="$LOG_DIR/$(echo "$name" | tr -c 'A-Za-z0-9' '_').log"
+  if "$@" >"$log" 2>&1; then ok "$name"; else bad "$name  (see ${log#$ROOT/})"; return 1; fi
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+psql_super() { (cd /tmp && sudo -u postgres psql -v ON_ERROR_STOP=1 -qtAX "$@"); }
+
+# ---------------------------------------------------------------- 1. requirements
+step "1. Requirements"
+if [ -r /etc/os-release ]; then . /etc/os-release; echo "  OS: ${PRETTY_NAME:-unknown}"; [ "${ID:-}" = ubuntu ] || warn "not Ubuntu (${ID:-?}); apt steps may not work"; fi
+[ "$(uname -m)" = x86_64 ] || [ "$(uname -m)" = aarch64 ] || warn "unusual CPU $(uname -m)"
+have sudo || [ "$(id -u)" -eq 0 ] || { bad "sudo not available"; }
+for t in git curl; do
+  if have $t; then ok "$t present"; elif [ $INSTALL -eq 1 ]; then $SUDO apt-get install -y $t >/dev/null 2>&1 && ok "$t installed" || bad "$t missing"; else bad "$t missing"; fi
+done
+REQ_NODE="$(tr -d 'v \r\n' < .nvmrc)"; REQ_MAJOR="${REQ_NODE%%.*}"
+echo "  required Node major (.nvmrc): $REQ_MAJOR"
+
+# ---------------------------------------------------------------- 2. install
+if [ $INSTALL -eq 1 ]; then
+  step "2. Install packages (apt, nvm)"
+  $SUDO apt-get update -y >/dev/null 2>&1
+  $SUDO apt-get install -y build-essential ca-certificates gnupg lsb-release redis-server >/dev/null 2>&1 \
+    && ok "build tools + redis-server" || bad "apt install of build tools/redis failed"
+
+  # Postgres 17 (the version CI uses). Older Ubuntu releases need the PGDG repository.
+  if ! have psql || ! $SUDO -u postgres psql -tAc "select 1" >/dev/null 2>&1; then
+    if ! apt-cache policy postgresql-17 2>/dev/null | grep -q 'Candidate: [0-9]'; then
+      echo "  adding PGDG apt repository for PostgreSQL 17"
+      $SUDO install -d /usr/share/postgresql-common/pgdg
+      curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | $SUDO tee /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc >/dev/null
+      echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | $SUDO tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+      $SUDO apt-get update -y >/dev/null 2>&1
+    fi
+    $SUDO apt-get install -y postgresql-17 postgresql-client-17 >/dev/null 2>&1 \
+      && ok "postgresql-17 installed" || bad "postgresql-17 install failed"
+  else
+    ok "postgresql already installed"
+  fi
+  $SUDO systemctl enable --now postgresql >/dev/null 2>&1 || $SUDO service postgresql start >/dev/null 2>&1
+  $SUDO systemctl enable --now redis-server >/dev/null 2>&1 || $SUDO service redis-server start >/dev/null 2>&1
+
+  # Node via nvm when the required major isn't active.
+  cur="$(node -v 2>/dev/null | sed 's/^v//; s/\..*//')"
+  if [ "${cur:-0}" != "$REQ_MAJOR" ]; then
+    export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+    [ -s "$NVM_DIR/nvm.sh" ] || curl -fsSo- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash >/dev/null 2>&1
+    # shellcheck disable=SC1091
+    . "$NVM_DIR/nvm.sh" 2>/dev/null
+    nvm install "$REQ_MAJOR" >/dev/null 2>&1 && nvm use "$REQ_MAJOR" >/dev/null 2>&1
+  fi
+else
+  step "2. Install skipped (--no-install)"
+  [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ] && . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use "$REQ_MAJOR" >/dev/null 2>&1
+fi
+
+step "2b. Verify toolchain"
+node_major="$(node -v 2>/dev/null | sed 's/^v//; s/\..*//')"
+[ "${node_major:-0}" -ge 24 ] && [ "${node_major:-0}" = "$REQ_MAJOR" ] && ok "node $(node -v)" || bad "node major is '${node_major:-none}', need $REQ_MAJOR (>=24)"
+have npm && ok "npm $(npm -v)" || bad "npm missing"
+pgv="$(psql --version 2>/dev/null | grep -o '[0-9]\+' | head -1)"
+[ "${pgv:-0}" -ge 17 ] && ok "psql $pgv" || warn "psql major is '${pgv:-none}' (CI uses 17)"
+check "postgres server accepts connections" pg_isready -h "$PG_HOST" -p "$PG_PORT"
+have redis-cli && check "redis answers PING" bash -c "[ \"\$(redis-cli -u '$REDIS_URL' ping)\" = PONG ]" || bad "redis-cli missing"
+rv="$(redis-cli -u "$REDIS_URL" info server 2>/dev/null | sed -n 's/^redis_version:\([0-9]*\).*/\1/p')"
+[ "${rv:-0}" -ge 7 ] && ok "redis major $rv" || warn "redis major '${rv:-?}' (need >=7 for BullMQ)"
+if [ ${#FAIL[@]} -gt 0 ]; then echo; echo "${c_bad}Requirements failed; fix them before continuing.${c_off}"; printf ' - %s\n' "${FAIL[@]}"; exit 1; fi
+
+# ---------------------------------------------------------------- 3. database + users
+step "3. Database, owner user and app role"
+if psql_super -c "select 1" >/dev/null 2>&1; then
+  psql_super <<SQL >"$LOG_DIR/db_setup.log" 2>&1 && ok "owner '$PG_OWNER' and databases ready" || bad "db setup failed (see .verify-logs/db_setup.log)"
+DO \$\$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='$PG_OWNER') THEN
+    CREATE ROLE $PG_OWNER LOGIN PASSWORD '$PG_OWNER_PASS' CREATEDB CREATEROLE;
+  ELSE
+    ALTER ROLE $PG_OWNER LOGIN PASSWORD '$PG_OWNER_PASS' CREATEDB CREATEROLE;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='amin_app') THEN
+    CREATE ROLE amin_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+  END IF;
+END \$\$;
+SQL
+  for d in "$DB_NAME" "$DB_TEST"; do
+    [ "$(psql_super -c "select 1 from pg_database where datname='$d'")" = 1 ] || psql_super -c "CREATE DATABASE $d OWNER $PG_OWNER" >/dev/null
+  done
+else
+  bad "cannot run psql as the postgres OS user"
+fi
+
+# ---------------------------------------------------------------- 4. .env
+step "4. backend/.env"
+ENVF="backend/.env"
+[ -f "$ENVF" ] || { cp backend/.env.example "$ENVF"; echo "  created from .env.example"; }
+setenv() { # setenv KEY VALUE
+  if grep -qE "^#? *$1=" "$ENVF"; then sed -i -E "s|^#? *$1=.*|$1=$2|" "$ENVF"; else echo "$1=$2" >> "$ENVF"; fi
+}
+secret="$(grep -E '^COOKIE_SECRET=' "$ENVF" | cut -d= -f2-)"
+if [ -z "$secret" ] || [[ "$secret" == change-me* ]]; then secret="$(openssl rand -hex 32 2>/dev/null || head -c 48 /dev/urandom | base64 | tr -d '=+/\n')"; fi
+setenv DATABASE_URL "postgres://$PG_OWNER:$PG_OWNER_PASS@$PG_HOST:$PG_PORT/$DB_NAME"
+setenv DATABASE_URL_TEST "postgres://$PG_OWNER:$PG_OWNER_PASS@$PG_HOST:$PG_PORT/$DB_TEST"
+setenv REDIS_URL "$REDIS_URL"
+setenv REDIS_URL_TEST "$REDIS_URL"
+setenv COOKIE_SECRET "$secret"
+setenv SMS_PROVIDER fake
+ok ".env configured (SMS_PROVIDER=fake, tests use $DB_TEST)"
+set -a; . "$ENVF"; set +a
+APP_URL="postgres://amin_app:$PG_APP_PASS@$PG_HOST:$PG_PORT/$DB_NAME"
+
+# ---------------------------------------------------------------- 5. install deps + migrate + seed
+step "5. Dependencies, migrations, seed"
+check "npm ci" npm ci
+check "migrate (first run)" npm run migrate -w amin-backend
+check "migrate (second run is a no-op)" npm run migrate -w amin-backend
+psql_super -c "ALTER ROLE amin_app LOGIN PASSWORD '$PG_APP_PASS'" >/dev/null 2>&1 \
+  && check "grant:app-role" npm run grant:app-role -w amin-backend || bad "could not enable amin_app login"
+check "seed:reference (first run)" npm run seed:reference -w amin-backend
+check "seed:reference (second run, idempotent)" npm run seed:reference -w amin-backend
+users="$(PGPASSWORD=$PG_OWNER_PASS psql -h $PG_HOST -U $PG_OWNER -d $DB_NAME -qtAX -c 'select count(*) from users' 2>/dev/null)"
+[ "$users" = 0 ] && ok "seed created no users" || bad "users table has '$users' rows after seed (expected 0)"
+
+# ---------------------------------------------------------------- 6. DB role/append-only checks
+step "6. Append-only and role privileges (connected as amin_app)"
+appsql() { PGPASSWORD=$PG_APP_PASS psql -h $PG_HOST -U amin_app -d $DB_NAME -qtAX -v ON_ERROR_STOP=1 -c "$1"; }
+ownersql() { PGPASSWORD=$PG_OWNER_PASS psql -h $PG_HOST -U $PG_OWNER -d $DB_NAME -qtAX -v ON_ERROR_STOP=1 -c "$1"; }
+check "amin_app can SELECT ledger_entries" appsql "select count(*) from ledger_entries"
+! appsql "update ledger_entries set amount=amount" >/dev/null 2>&1 && ok "amin_app cannot UPDATE ledger_entries" || bad "amin_app CAN update ledger_entries"
+! appsql "delete from ledger_entries" >/dev/null 2>&1 && ok "amin_app cannot DELETE ledger_entries" || bad "amin_app CAN delete ledger_entries"
+! appsql "update audit_log set id=id" >/dev/null 2>&1 && ok "amin_app cannot UPDATE audit_log" || bad "amin_app CAN update audit_log"
+! appsql "delete from audit_log" >/dev/null 2>&1 && ok "amin_app cannot DELETE audit_log" || bad "amin_app CAN delete audit_log"
+! appsql "drop table ledger_entries" >/dev/null 2>&1 && ok "amin_app cannot DROP tables" || bad "amin_app CAN drop tables"
+
+# ---------------------------------------------------------------- 7. root gate
+step "7. Root gate: typecheck, lint, test, build"
+check "npm run typecheck" npm run typecheck
+check "npm run lint" npm run lint
+check "npm test (with REDIS_URL_TEST: Redis specs run)" npm test
+check "npm run build" npm run build
+if grep -qiE 'skipped|todo' "$LOG_DIR/npm_test_with_REDIS_URL_TEST_Redis_specs_run_.log" 2>/dev/null; then
+  warn "some tests were skipped; see .verify-logs/npm_test_with_REDIS_URL_TEST_Redis_specs_run_.log"
+fi
+
+# ---------------------------------------------------------------- 8. redis-specific
+step "8. Redis / BullMQ"
+check "BullMQ spike" npm run spike:bullmq -w amin-backend
+
+# ---------------------------------------------------------------- 9. contracts drift
+step "9. Contracts drift"
+check "npm run contracts" npm run contracts
+if [ -z "$(git status --porcelain packages/contracts)" ]; then ok "contracts are committed (no drift)"; else bad "contracts changed after generation: commit them"; fi
+
+# ---------------------------------------------------------------- 10. live server smoke test
+step "10. Live server (built output, connected as amin_app)"
+PUB="http://127.0.0.1:${PORT:-4000}"; ADM="http://127.0.0.1:${ADMIN_PORT:-4001}"
+redis-cli -u "$REDIS_URL" flushdb >/dev/null 2>&1
+( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development node dist/main.js >"$LOG_DIR/server.log" 2>&1 & echo $! >"$LOG_DIR/server.pid" )
+SRV="$(cat "$LOG_DIR/server.pid")"
+trap 'kill "$SRV" 2>/dev/null' EXIT
+for _ in $(seq 1 30); do curl -fs "$PUB/health" >/dev/null 2>&1 && break; sleep 1; done
+if curl -fs "$PUB/health" >/dev/null 2>&1; then ok "public listener up on ${PORT:-4000}"; else bad "server did not start (see .verify-logs/server.log)"; fi
+curl -fs "$ADM/admin/health" >/dev/null 2>&1 && ok "admin listener up on ${ADMIN_PORT:-4001}" || bad "admin listener not reachable"
+code="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/admin/health")"
+[ "$code" = 404 ] && ok "admin route is absent on the public port (404)" || bad "public port served /admin/health with $code"
+hdr="$(curl -si -H 'x-request-id: verify-123' "$PUB/does-not-exist")"
+echo "$hdr" | grep -qi '^x-request-id: verify-123' && ok "x-request-id echoed" || bad "x-request-id not echoed"
+echo "$hdr" | grep -qi 'application/problem+json' && ok "errors are problem+json" || bad "404 is not problem+json"
+
+JAR="$LOG_DIR/jar.txt"; rm -f "$JAR"
+tok="$(curl -s -c "$JAR" -b "$JAR" "$PUB/csrf" | sed -n 's/.*"\(csrfToken\|token\)"[ ]*:[ ]*"\([^"]*\)".*/\2/p')"
+[ -n "$tok" ] && ok "GET /csrf returned a token" || bad "no CSRF token in /csrf response"
+ORIGIN="${CLIENT_ORIGIN:-http://localhost:3100}"
+post() { # post path json key [token] [origin]
+  curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' -c "$JAR" -b "$JAR" -X POST "$PUB$1" \
+    -H "Origin: ${5:-$ORIGIN}" ${4:+-H "x-csrf-token: $4"} -H "Idempotency-Key: $3" \
+    -H 'content-type: application/json' -d "$2"
+}
+PHONE="09121234567"
+c="$(post /auth/otp/request "{\"phone\":\"$PHONE\"}" k-nocsrf "")"; [[ "$c" = 403 || "$c" = 400 ]] && ok "request without CSRF token rejected ($c)" || bad "no-CSRF request returned $c"
+c="$(post /auth/otp/request "{\"phone\":\"$PHONE\"}" k-badorigin "$tok" http://evil.example)"; [[ "$c" = 403 || "$c" = 400 ]] && ok "bad Origin rejected ($c)" || bad "bad Origin returned $c"
+c="$(post /auth/otp/request '{"phone":"02112345678"}' k-landline "$tok")"; [ "$c" = 400 ] && ok "landline number -> 400" || bad "landline returned $c"
+c="$(post /auth/otp/request "{\"phone\":\"$PHONE\"}" k-req1 "$tok")"; [[ "$c" = 200 || "$c" = 202 || "$c" = 204 ]] && ok "OTP request accepted ($c)" || bad "OTP request returned $c: $(cat "$LOG_DIR/last.json")"
+sleep 1
+CODE="$(grep -aoE '[0-9]{6}' "$LOG_DIR/server.log" | tail -1)"
+[ -n "$CODE" ] && ok "fake SMS code appeared in server log only" || bad "no 6-digit code in server log"
+c="$(post /auth/otp/request "{\"phone\":\"$PHONE\"}" k-req2 "$tok")"; [ "$c" = 429 ] && ok "resend cooldown enforced (429)" || warn "second request inside cooldown returned $c (expected 429)"
+unk="$(post /auth/otp/request '{"phone":"09351112233"}' k-unknown "$tok")"
+[ "$unk" = "$c" ] || [ "$unk" = 200 ] || [ "$unk" = 202 ] || [ "$unk" = 204 ] && ok "unknown phone gets a normal accepted response ($unk)" || bad "unknown phone returned $unk"
+
+c="$(post /auth/otp/verify "{\"phone\":\"$PHONE\",\"code\":\"000000\"}" k-wrong "$tok")"; [[ "$c" = 400 || "$c" = 401 ]] && ok "wrong code rejected ($c)" || bad "wrong code returned $c"
+HDRS="$LOG_DIR/verify.headers"
+c="$(curl -s -D "$HDRS" -o "$LOG_DIR/last.json" -w '%{http_code}' -c "$JAR" -b "$JAR" -X POST "$PUB/auth/otp/verify" \
+  -H "Origin: $ORIGIN" -H "x-csrf-token: $tok" -H "Idempotency-Key: k-verify" -H 'content-type: application/json' \
+  -d "{\"phone\":\"$PHONE\",\"code\":\"$CODE\"}")"
+[[ "$c" = 200 || "$c" = 201 ]] && ok "correct code logs in ($c)" || bad "verify returned $c: $(cat "$LOG_DIR/last.json")"
+sc="$(grep -ai '^set-cookie: __Host-kif_sid' "$HDRS")"
+if [ -z "$sc" ]; then bad "__Host-kif_sid cookie not set"; else
+  ok "__Host-kif_sid cookie set"
+  for flag in HttpOnly Secure 'SameSite=Strict' 'Path=/'; do
+    echo "$sc" | grep -qi "$flag" && ok "cookie flag $flag" || bad "cookie missing flag $flag"
+  done
+  echo "$sc" | grep -qi 'Domain=' && bad "cookie must not set Domain" || ok "cookie has no Domain"
+fi
+# The browser would drop a Secure cookie over plain http; curl's jar keeps it only for https, so reuse the value by hand.
+SID="$(echo "$sc" | sed -E 's/^[^:]*: __Host-kif_sid=([^;]*).*/\1/' | tr -d '\r')"
+if [ -n "$SID" ]; then
+  me="$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: __Host-kif_sid=$SID" "$PUB/me")"
+  [ "$me" = 200 ] && ok "GET /me with the session -> 200" || bad "GET /me with the session returned $me"
+  sess="$(curl -s -H "Cookie: __Host-kif_sid=$SID" "$PUB/me/sessions")"
+  echo "$sess" | grep -q . && ok "GET /me/sessions responds" || bad "/me/sessions empty response"
+  lo="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$PUB/auth/logout" -H "Cookie: __Host-kif_sid=$SID" -H "Origin: $ORIGIN" -H "x-csrf-token: $tok" -H 'Idempotency-Key: k-logout')"
+  after="$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: __Host-kif_sid=$SID" "$PUB/me")"
+  [ "$after" = 401 ] && ok "old cookie rejected after logout (logout returned $lo)" || bad "old cookie still works after logout ($after; logout $lo)"
+fi
+redis_keys="$(redis-cli -u "$REDIS_URL" --scan | head -50)"
+if echo "$redis_keys" | grep -q "$PHONE"; then bad "raw phone number found in a Redis key"; else ok "no raw phone number in Redis key names"; fi
+if redis-cli -u "$REDIS_URL" --scan | while read -r k; do redis-cli -u "$REDIS_URL" get "$k" 2>/dev/null; done | grep -q "$CODE"; then bad "raw OTP code found in Redis values"; else ok "no raw OTP code in Redis values"; fi
+code="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/me")"; [ "$code" = 401 ] && ok "GET /me without cookie -> 401" || bad "/me without cookie returned $code"
+code="$(post /auth/legacy-link '{}' k-legacy "$tok")"; [ "$code" = 501 ] && ok "legacy-link -> 501" || warn "legacy-link returned $code (expected 501; may need a session)"
+kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; trap - EXIT
+grep -qiE 'fatal|unhandled' "$LOG_DIR/server.log" && bad "server log contains fatal/unhandled errors" || ok "no fatal errors in server log"
+
+# ---------------------------------------------------------------- 11. repeat runs
+if [ $QUICK -eq 0 ]; then
+  step "11. Stability: clean Redis, repeated runs, timezones"
+  redis-cli -u "$REDIS_URL" flushdb >/dev/null
+  check "tests pass from empty Redis" npm test -w amin-backend
+  for i in 1 2 3; do check "repeat run $i/3" npm test -w amin-backend || break; done
+  TZ=UTC check "tests with TZ=UTC" npm test -w amin-backend
+  TZ=Asia/Tehran check "tests with TZ=Asia/Tehran" npm test -w amin-backend
+  step "11b. Linux portability"
+  crlf="$(git ls-files --eol | grep -E 'w/crlf' | grep -E '\.(sh|sql|ts|json|yml)$' | head -5)"
+  [ -z "$crlf" ] && ok "no CRLF in tracked source files" || warn "CRLF files: $crlf"
+  check "format:check" npm run format:check
+else
+  step "11. Skipped (--quick)"
+fi
+
+# ---------------------------------------------------------------- summary
+echo; echo "================ SUMMARY ================"
+echo "${c_ok}PASS: ${#PASS[@]}${c_off}   ${c_warn}WARN: ${#WARN[@]}${c_off}   ${c_bad}FAIL: ${#FAIL[@]}${c_off}"
+[ ${#WARN[@]} -gt 0 ] && { echo; echo "Warnings:"; printf ' - %s\n' "${WARN[@]}"; }
+if [ ${#FAIL[@]} -gt 0 ]; then echo; echo "Failures:"; printf ' - %s\n' "${FAIL[@]}"; echo; echo "Logs: $LOG_DIR"; exit 1; fi
+echo; echo "All checks passed. Logs: $LOG_DIR"
