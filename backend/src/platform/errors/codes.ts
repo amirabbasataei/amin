@@ -20,6 +20,8 @@ export const PROBLEM_CODES = {
   STEP_UP_REQUIRED: { status: 401, title: "Step-up verification required" },
   OTP_INVALID: { status: 400, title: "Invalid one-time code" },
   OTP_LOCKED: { status: 429, title: "Too many attempts; try later" },
+  ACCOUNT_SUSPENDED: { status: 403, title: "Account is suspended or closed" },
+  SMS_UNAVAILABLE: { status: 503, title: "The one-time code could not be sent" },
   APPROVAL_SELF_FORBIDDEN: { status: 403, title: "A request cannot be approved by its maker" },
   // Platform
   VALIDATION: { status: 400, title: "Request validation failed" },

@@ -5,6 +5,7 @@ import { AdminModule } from "../src/admin/admin.module";
 import { configureApp, createAdapter } from "../src/bootstrap";
 import { loadEnv, type Env } from "../src/config/env";
 import { PG_POOL } from "../src/database/database.module";
+import { FakeSmsSender, SmsSender } from "../src/identity/sms/sms-sender";
 import { PublicModule } from "../src/public/public.module";
 import { Clock, FakeClock } from "../src/platform/clock/clock";
 import { platformConfig, type Audience } from "../src/platform/platform.config";
@@ -34,6 +35,8 @@ export interface TestApp {
   app: NestFastifyApplication;
   clock: FakeClock;
   queue: InMemoryQueue;
+  /** The SMS "provider": what a customer would have received. */
+  sms: FakeSmsSender;
   close(): Promise<void>;
   /** Fastify's own `inject`, i.e. the real HTTP pipeline without a socket. */
   inject: NestFastifyApplication["inject"];
@@ -61,6 +64,7 @@ export async function createTestApp(
   const clock = new FakeClock("2026-06-01T08:00:00.000Z");
   const queue = new InMemoryQueue();
   const db: PoolLike = options.db ?? new NoDb();
+  const sms = new FakeSmsSender(platformConfig(audience, env));
 
   const root = audience === "admin" ? AdminModule.forRoot(env) : PublicModule.forRoot(env);
   const moduleRef = await Test.createTestingModule({
@@ -74,6 +78,8 @@ export async function createTestApp(
     .useValue(clock)
     .overrideProvider(BullJobQueue)
     .useValue(queue)
+    .overrideProvider(SmsSender)
+    .useValue(sms)
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(env));
@@ -85,6 +91,7 @@ export async function createTestApp(
     app,
     clock,
     queue,
+    sms,
     inject: app.inject.bind(app) as NestFastifyApplication["inject"],
     close: () => app.close(),
   };
@@ -111,6 +118,62 @@ export async function csrfHeaders(
 
 export function newKey(): string {
   return crypto.randomUUID();
+}
+
+export interface SignedIn {
+  /** Headers a browser sends on a state-changing request after signing in. */
+  headers: Record<string, string>;
+  /** The session cookie value. */
+  sid: string;
+  cookieName: string;
+  csrfToken: string;
+  /** The token the browser held before signing in (bound to no session). */
+  anonCsrfToken: string;
+  user: { id: string; phone: string; fullName: string | null; kycLevel: number };
+}
+
+/** Requests a code, reads it from the fake SMS and verifies it. Uses a fresh anonymous browser. */
+export async function signIn(t: TestApp, phone = "09121234567"): Promise<SignedIn> {
+  const anon = await csrfHeaders(t);
+  const requested = await t.inject({
+    method: "POST",
+    url: "/auth/otp/request",
+    headers: { ...anon, "idempotency-key": newKey() },
+    payload: { phone },
+  });
+  if (requested.statusCode !== 202) throw new Error(`otp/request: ${requested.body}`);
+  const e164 = `+98${phone.replace(/^0/, "")}`;
+  const code = t.sms.lastCode(e164);
+  if (!code) throw new Error("the fake SMS captured no code");
+
+  const verified = await t.inject({
+    method: "POST",
+    url: "/auth/otp/verify",
+    headers: anon,
+    payload: { phone, code },
+  });
+  if (verified.statusCode !== 200) throw new Error(`otp/verify: ${verified.body}`);
+  const body = verified.json<{ csrfToken: string; user: SignedIn["user"] }>();
+  const sessionCookie = verified.cookies.find((c) => /_sid$/.test(c.name));
+  if (!sessionCookie) throw new Error("no session cookie was set");
+  const csrfCookie = (anon.cookie ?? "").split("=");
+  return {
+    headers: {
+      origin: ALLOWED_ORIGIN,
+      cookie: `${csrfCookie[0]}=${csrfCookie[1]}; ${sessionCookie.name}=${sessionCookie.value}`,
+      "x-csrf-token": body.csrfToken,
+    },
+    sid: sessionCookie.value,
+    cookieName: sessionCookie.name,
+    csrfToken: body.csrfToken,
+    anonCsrfToken: anon["x-csrf-token"] as string,
+    user: body.user,
+  };
+}
+
+/** The cookie header for a GET as this signed-in browser. */
+export function cookieOf(s: SignedIn): { cookie: string } {
+  return { cookie: s.headers.cookie ?? "" };
 }
 
 export { TransactionalDb, testDatabaseUrl };

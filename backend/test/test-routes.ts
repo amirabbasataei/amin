@@ -1,8 +1,15 @@
 import { Body, Controller, Get, HttpCode, Module, Param, Post, Query } from "@nestjs/common";
 import { z } from "zod";
+import { CurrentUser, type AuthContext } from "../src/identity/current-user";
 import { InsufficientFundsError } from "../src/ledger/ledger.rules";
 import { DomainError } from "../src/platform/errors/domain-error";
-import { Endpoint, Mutation, NoIdempotency, SkipCsrf } from "../src/platform/http/decorators";
+import {
+  Endpoint,
+  Mutation,
+  NoIdempotency,
+  Public,
+  SkipCsrf,
+} from "../src/platform/http/decorators";
 
 /** Routes that exist only in tests, to exercise the platform without any real feature. */
 export class TestState {
@@ -18,6 +25,7 @@ const echoBody = z.object({
 });
 
 @Controller("test")
+@Public("Platform tests run without a session")
 class TestController {
   @Post("echo")
   @Mutation()
@@ -93,5 +101,17 @@ class TestController {
   }
 }
 
-@Module({ controllers: [TestController] })
+/** Not `@Public`: needs a session, like every real customer route. */
+@Controller("test-private")
+class PrivateTestController {
+  @Post("who")
+  @Mutation()
+  @Endpoint({ summary: "Echoes the signed-in owner" })
+  who(@CurrentUser() user: AuthContext) {
+    testState.executions++;
+    return { ownerId: user.ownerId, executions: testState.executions };
+  }
+}
+
+@Module({ controllers: [TestController, PrivateTestController] })
 export class TestRoutesModule {}

@@ -280,9 +280,14 @@ describe("listeners (no database needed)", () => {
     expect(routeViolations(listRoutes(admin.app))).toEqual([]);
   });
 
-  it("requires an Idempotency-Key on the auth stubs", async () => {
+  it("requires an Idempotency-Key on a mutation", async () => {
     const h = { ...(await csrfHeaders(pub)) };
-    const noKey = await pub.inject({ method: "POST", url: "/auth/otp/request", headers: h });
+    const noKey = await pub.inject({
+      method: "POST",
+      url: "/auth/otp/request",
+      headers: h,
+      payload: { phone: "09121234567" },
+    });
     expect(noKey.statusCode).toBe(400);
     expect(noKey.json<ProblemBody>().code).toBe("IDEMPOTENCY_KEY_REQUIRED");
   });

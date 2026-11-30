@@ -141,6 +141,8 @@
               "STEP_UP_REQUIRED",
               "OTP_INVALID",
               "OTP_LOCKED",
+              "ACCOUNT_SUSPENDED",
+              "SMS_UNAVAILABLE",
               "APPROVAL_SELF_FORBIDDEN",
               "VALIDATION",
               "BAD_REQUEST",

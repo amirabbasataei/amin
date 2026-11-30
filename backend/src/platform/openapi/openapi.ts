@@ -10,6 +10,11 @@ export interface OpenApiOptions {
   title: string;
   description: string;
   version: string;
+  /**
+   * Name of the session cookie. When set, every route that is not `@Public()` is documented as needing
+   * it (`security` and a 401 response). Left unset for the admin document until Phase 7.
+   */
+  sessionCookie?: string;
 }
 
 const problemSchema = z.object({
@@ -49,7 +54,7 @@ function operationId(route: RouteInfo): string {
   return `${controller.charAt(0).toLowerCase()}${controller.slice(1)}_${route.handler}`;
 }
 
-function operation(route: RouteInfo): Json {
+function operation(route: RouteInfo, options: OpenApiOptions): Json {
   const meta = route.endpoint;
   const safe = SAFE_METHODS.has(route.method);
   const parameters: Json[] = [];
@@ -81,6 +86,8 @@ function operation(route: RouteInfo): Json {
       "Idempotency key reused with a different request, or still in progress",
     );
   }
+  const needsSession = options.sessionCookie !== undefined && !route.publicReason;
+  if (needsSession) responses["401"] = problemRef("No valid session (`UNAUTHENTICATED`)");
   responses["429"] = problemRef("Rate limited");
   responses["500"] = problemRef("Unexpected error");
 
@@ -91,6 +98,7 @@ function operation(route: RouteInfo): Json {
     responses,
   };
   if (parameters.length > 0) op.parameters = parameters;
+  if (needsSession) op.security = [{ sessionCookie: [] }];
   if (meta?.body) {
     op.requestBody = {
       required: true,
@@ -108,13 +116,25 @@ function operation(route: RouteInfo): Json {
 export function buildOpenApi(app: INestApplication, options: OpenApiOptions): Json {
   const paths: Record<string, Record<string, Json>> = {};
   for (const route of listRoutes(app)) {
-    (paths[route.path] ??= {})[route.method.toLowerCase()] = operation(route);
+    (paths[route.path] ??= {})[route.method.toLowerCase()] = operation(route, options);
   }
+  const securitySchemes = options.sessionCookie
+    ? {
+        sessionCookie: {
+          type: "apiKey",
+          in: "cookie",
+          name: options.sessionCookie,
+          description:
+            "Opaque session id set by `POST /auth/otp/verify` (HttpOnly, SameSite=Strict). Browsers send it by themselves; front-ends never read it.",
+        },
+      }
+    : undefined;
   return {
     openapi: "3.1.0",
     info: { title: options.title, description: options.description, version: options.version },
     paths,
     components: {
+      ...(securitySchemes ? { securitySchemes } : {}),
       schemas: { Problem: jsonSchema(problemSchema, "output") },
       parameters: {
         CsrfToken: {

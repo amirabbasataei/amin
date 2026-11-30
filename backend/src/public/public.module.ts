@@ -1,9 +1,9 @@
 import { type DynamicModule, Module } from "@nestjs/common";
-import { AuthModule } from "../auth/auth.module";
 import type { Env } from "../config/env";
 import { DatabaseModule } from "../database/database.module";
 import { HealthModule } from "../health/health.module";
 import { DomainModule } from "../domain/domain.module";
+import { IdentityModule } from "../identity/identity.module";
 import { OutboxRelay } from "../outbox/outbox.relay";
 import { PublicCsrfController } from "../platform/csrf/csrf.controllers";
 import { platformConfig } from "../platform/platform.config";
@@ -20,7 +20,7 @@ export class PublicModule {
         DatabaseModule,
         HealthModule,
         DomainModule,
-        AuthModule,
+        IdentityModule.forRoot(env),
       ],
       controllers: [PublicCsrfController],
       providers: [OutboxRelay],

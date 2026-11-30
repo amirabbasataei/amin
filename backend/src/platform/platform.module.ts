@@ -7,6 +7,9 @@ import { ProblemFilter } from "./errors/problem.filter";
 import { ValidationInterceptor } from "./http/validation.interceptor";
 import { IdempotencyInterceptor } from "./idempotency/idempotency.interceptor";
 import { IdempotencyService } from "./idempotency/idempotency.service";
+import type { Redis } from "ioredis";
+import { KV_STORE, MemoryKv, type KvStore } from "./kv/kv";
+import { RedisKv } from "./kv/redis-kv";
 import { PLATFORM_CONFIG, type PlatformConfig } from "./platform.config";
 import { BullJobQueue } from "./queue/bull-queue";
 import { JobQueue } from "./queue/queue";
@@ -29,6 +32,13 @@ export class PlatformModule {
         ...redisProviders,
         BullJobQueue,
         { provide: JobQueue, useExisting: BullJobQueue },
+        {
+          // Redis in production; in-process when the REDIS provider is null (tests, no Redis).
+          provide: KV_STORE,
+          inject: [REDIS, Clock],
+          useFactory: (redis: Redis | null, clock: Clock): KvStore =>
+            redis ? new RedisKv(redis) : new MemoryKv(clock),
+        },
         CsrfService,
         IdempotencyService,
         { provide: APP_FILTER, useClass: ProblemFilter },
@@ -42,6 +52,7 @@ export class PlatformModule {
         JobQueue,
         BullJobQueue,
         REDIS,
+        KV_STORE,
         CsrfService,
         IdempotencyService,
       ],

@@ -1,13 +1,14 @@
 import { Controller, Get, Req, Res } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { Endpoint } from "../http/decorators";
+import { Endpoint, Public } from "../http/decorators";
 import { CsrfService } from "./csrf.service";
 
 export const csrfResponse = z.object({ csrfToken: z.string() });
 
 /** `GET /csrf` on the public listener. Send the token back as `X-CSRF-Token` on every non-GET request. */
 @Controller("csrf")
+@Public("Needed before sign-in, and again after sign-in or sign-out changes the session")
 export class PublicCsrfController {
   constructor(private readonly csrf: CsrfService) {}
 

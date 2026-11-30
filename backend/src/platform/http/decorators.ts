@@ -39,6 +39,15 @@ export const NoIdempotency = (reason: string) => SetMetadata(NO_IDEMPOTENCY_META
  */
 export const SkipCsrf = (reason: string) => SetMetadata(SKIP_CSRF_META, reason);
 
+export const PUBLIC_META = "amin:public";
+
+/**
+ * Opts a route out of the customer session guard, which otherwise answers 401 to every request
+ * without a valid session (deny by default). Only for routes that must work signed out: health,
+ * CSRF, the sign-in flow. The reason is mandatory so the exception is visible in review.
+ */
+export const Public = (reason: string) => SetMetadata(PUBLIC_META, reason);
+
 export const IDEMPOTENCY_HEADER = "idempotency-key";
 export const REQUEST_ID_HEADER = "x-request-id";
 export const CSRF_HEADER = "x-csrf-token";

@@ -18,19 +18,23 @@ import { PublicModule } from "./public/public.module";
 
 export const API_VERSION = "0.1.0";
 
-export const OPENAPI_INFO: Record<Audience, { title: string; description: string; path: string }> =
-  {
-    public: {
-      title: "Amin (Kif) public API",
-      description: "Customer-facing API. Errors are RFC 9457 problem+json.",
-      path: "/openapi.json",
-    },
-    admin: {
-      title: "Amin admin API",
-      description: "Staff API, served only on the internal admin listener.",
-      path: "/admin/openapi.json",
-    },
-  };
+export const OPENAPI_INFO: Record<
+  Audience,
+  { title: string; description: string; path: string; sessionCookie?: string }
+> = {
+  public: {
+    title: "Amin (Kif) public API",
+    description: "Customer-facing API. Errors are RFC 9457 problem+json.",
+    path: "/openapi.json",
+    // The production name; development drops the `__Host-` prefix (it needs Secure).
+    sessionCookie: "__Host-kif_sid",
+  },
+  admin: {
+    title: "Amin admin API",
+    description: "Staff API, served only on the internal admin listener.",
+    path: "/admin/openapi.json",
+  },
+};
 
 export function rootModule(audience: Audience, env: Env): DynamicModule {
   return audience === "admin" ? AdminModule.forRoot(env) : PublicModule.forRoot(env);

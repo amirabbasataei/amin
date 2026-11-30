@@ -17,6 +17,11 @@ const schema = z.object({
     .default("true")
     .transform((v) => v === "true"),
   OUTBOX_POLL_MS: z.coerce.number().int().min(50).default(1000),
+  /** `fake` keeps codes in memory (logged in development only); production must use a real provider. */
+  SMS_PROVIDER: z.enum(["fake", "kavenegar"]).default("fake"),
+  KAVENEGAR_API_KEY: z.string().min(1).optional(),
+  /** The Verify/Lookup template that carries the OTP as `%token`. */
+  KAVENEGAR_OTP_TEMPLATE: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -31,5 +36,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (parsed.data.PORT === parsed.data.ADMIN_PORT) {
     throw new Error("Invalid environment: PORT and ADMIN_PORT must differ");
   }
-  return parsed.data;
+  const env = parsed.data;
+  if (env.SMS_PROVIDER === "kavenegar" && (!env.KAVENEGAR_API_KEY || !env.KAVENEGAR_OTP_TEMPLATE)) {
+    throw new Error(
+      "Invalid environment: SMS_PROVIDER=kavenegar needs KAVENEGAR_API_KEY and KAVENEGAR_OTP_TEMPLATE",
+    );
+  }
+  if (env.NODE_ENV === "production" && env.SMS_PROVIDER === "fake") {
+    throw new Error("Invalid environment: SMS_PROVIDER=fake is not allowed in production");
+  }
+  return env;
 }

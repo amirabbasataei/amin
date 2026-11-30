@@ -5,6 +5,7 @@ import {
   ENDPOINT_META,
   MUTATION_META,
   NO_IDEMPOTENCY_META,
+  PUBLIC_META,
   SAFE_METHODS,
   SKIP_CSRF_META,
   type EndpointMeta,
@@ -20,6 +21,8 @@ export interface RouteInfo {
   mutation: boolean;
   noIdempotencyReason: string | undefined;
   skipCsrfReason: string | undefined;
+  /** Set by `@Public(reason)`: the route works without a customer session. */
+  publicReason: string | undefined;
   httpCode: number | undefined;
 }
 
@@ -73,6 +76,7 @@ export function listRoutes(app: INestApplication): RouteInfo[] {
           mutation: get<boolean>(MUTATION_META) === true,
           noIdempotencyReason: get<string>(NO_IDEMPOTENCY_META),
           skipCsrfReason: get<string>(SKIP_CSRF_META),
+          publicReason: get<string>(PUBLIC_META),
           httpCode: Reflect.getMetadata(HTTP_CODE_METADATA, handler) as number | undefined,
         });
       }
