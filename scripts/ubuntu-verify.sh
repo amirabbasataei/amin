@@ -4,6 +4,8 @@
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
 #   bash scripts/ubuntu-verify.sh --quick        # skip the 3x repeat and TZ runs
+#   bash scripts/ubuntu-verify.sh --docker       # Postgres 17 + Redis 7 in Docker (backend/docker-compose.yml)
+#                                                # instead of apt; Node and the app still run on the host
 #
 # Safe to re-run. It never touches a database other than `amin` and `amin_test` on the local server.
 # It needs sudo for apt and for creating the Postgres user and databases.
@@ -12,11 +14,12 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-INSTALL=1; QUICK=0
+INSTALL=1; QUICK=0; DOCKER=0
 for a in "$@"; do
   case "$a" in
     --no-install) INSTALL=0 ;;
     --quick) QUICK=1 ;;
+    --docker) DOCKER=1 ;;
     *) echo "unknown option: $a"; exit 2 ;;
   esac
 done
@@ -44,7 +47,17 @@ check() {
 }
 have() { command -v "$1" >/dev/null 2>&1; }
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
-psql_super() { (cd /tmp && sudo -u postgres psql -v ON_ERROR_STOP=1 -qtAX "$@"); }
+DC="docker compose -f $ROOT/backend/docker-compose.yml"
+if [ $DOCKER -eq 1 ]; then
+  # Inside the container the compose user "amin" is the superuser; nothing needs installing on the host.
+  psql_super() { $DC exec -T postgres psql -U "$PG_OWNER" -d postgres -v ON_ERROR_STOP=1 -qtAX "$@"; }
+  psql_as()    { local u="$1" p="$2" d="$3"; shift 3; $DC exec -T -e PGPASSWORD="$p" postgres psql -h 127.0.0.1 -U "$u" -d "$d" -qtAX -v ON_ERROR_STOP=1 "$@"; }
+  rcli()       { $DC exec -T redis redis-cli "$@"; }
+else
+  psql_super() { (cd /tmp && sudo -u postgres psql -v ON_ERROR_STOP=1 -qtAX "$@"); }
+  psql_as()    { local u="$1" p="$2" d="$3"; shift 3; PGPASSWORD="$p" psql -h "$PG_HOST" -U "$u" -d "$d" -qtAX -v ON_ERROR_STOP=1 "$@"; }
+  rcli()       { redis-cli -u "$REDIS_URL" "$@"; }
+fi
 
 # ---------------------------------------------------------------- 1. requirements
 step "1. Requirements"
@@ -61,11 +74,18 @@ echo "  required Node major (.nvmrc): $REQ_MAJOR"
 if [ $INSTALL -eq 1 ]; then
   step "2. Install packages (apt, nvm)"
   $SUDO apt-get update -y >/dev/null 2>&1
-  $SUDO apt-get install -y build-essential ca-certificates gnupg lsb-release redis-server >/dev/null 2>&1 \
-    && ok "build tools + redis-server" || bad "apt install of build tools/redis failed"
+  $SUDO apt-get install -y build-essential ca-certificates gnupg lsb-release >/dev/null 2>&1 \
+    && ok "build tools" || bad "apt install of build tools failed"
+  [ $DOCKER -eq 0 ] && { $SUDO apt-get install -y redis-server >/dev/null 2>&1 && ok "redis-server" || bad "redis-server install failed"; }
 
+  if [ $DOCKER -eq 1 ]; then
+    if ! have docker; then
+      $SUDO apt-get install -y docker.io docker-compose-v2 >/dev/null 2>&1 || $SUDO apt-get install -y docker.io docker-compose-plugin >/dev/null 2>&1
+      $SUDO systemctl enable --now docker >/dev/null 2>&1
+    fi
+    have docker && ok "docker present" || bad "docker could not be installed (see https://docs.docker.com/engine/install/ubuntu/)"
   # Postgres 17 (the version CI uses). Older Ubuntu releases need the PGDG repository.
-  if ! have psql || ! $SUDO -u postgres psql -tAc "select 1" >/dev/null 2>&1; then
+  elif ! have psql || ! $SUDO -u postgres psql -tAc "select 1" >/dev/null 2>&1; then
     if ! apt-cache policy postgresql-17 2>/dev/null | grep -q 'Candidate: [0-9]'; then
       echo "  adding PGDG apt repository for PostgreSQL 17"
       $SUDO install -d /usr/share/postgresql-common/pgdg
@@ -78,8 +98,10 @@ if [ $INSTALL -eq 1 ]; then
   else
     ok "postgresql already installed"
   fi
-  $SUDO systemctl enable --now postgresql >/dev/null 2>&1 || $SUDO service postgresql start >/dev/null 2>&1
-  $SUDO systemctl enable --now redis-server >/dev/null 2>&1 || $SUDO service redis-server start >/dev/null 2>&1
+  if [ $DOCKER -eq 0 ]; then
+    $SUDO systemctl enable --now postgresql >/dev/null 2>&1 || $SUDO service postgresql start >/dev/null 2>&1
+    $SUDO systemctl enable --now redis-server >/dev/null 2>&1 || $SUDO service redis-server start >/dev/null 2>&1
+  fi
 
   # Node via nvm when the required major isn't active.
   cur="$(node -v 2>/dev/null | sed 's/^v//; s/\..*//')"
@@ -99,11 +121,23 @@ step "2b. Verify toolchain"
 node_major="$(node -v 2>/dev/null | sed 's/^v//; s/\..*//')"
 [ "${node_major:-0}" -ge 24 ] && [ "${node_major:-0}" = "$REQ_MAJOR" ] && ok "node $(node -v)" || bad "node major is '${node_major:-none}', need $REQ_MAJOR (>=24)"
 have npm && ok "npm $(npm -v)" || bad "npm missing"
-pgv="$(psql --version 2>/dev/null | grep -o '[0-9]\+' | head -1)"
-[ "${pgv:-0}" -ge 17 ] && ok "psql $pgv" || warn "psql major is '${pgv:-none}' (CI uses 17)"
-check "postgres server accepts connections" pg_isready -h "$PG_HOST" -p "$PG_PORT"
-have redis-cli && check "redis answers PING" bash -c "[ \"\$(redis-cli -u '$REDIS_URL' ping)\" = PONG ]" || bad "redis-cli missing"
-rv="$(redis-cli -u "$REDIS_URL" info server 2>/dev/null | sed -n 's/^redis_version:\([0-9]*\).*/\1/p')"
+if [ $DOCKER -eq 1 ]; then
+  have docker || bad "docker missing"
+  DOCKER_CMD=""; docker info >/dev/null 2>&1 || { docker info 2>&1 | grep -qi 'permission denied' && warn "docker needs sudo or the docker group: run 'sudo usermod -aG docker \$USER', log in again, and re-run"; }
+  docker compose version >/dev/null 2>&1 && ok "docker compose available" || bad "docker compose plugin missing"
+  [ ${#FAIL[@]} -gt 0 ] && { printf ' - %s\n' "${FAIL[@]}"; exit 1; }
+  step "2c. Start containers (postgres:17, redis:7)"
+  check "docker compose up" $DC up -d
+  for _ in $(seq 1 40); do $DC exec -T postgres pg_isready -U "$PG_OWNER" >/dev/null 2>&1 && break; sleep 1; done
+  check "postgres container accepts connections" $DC exec -T postgres pg_isready -U "$PG_OWNER"
+  check "redis container answers PING" bash -c "[ \"\$($DC exec -T redis redis-cli ping | tr -d '\r')\" = PONG ]"
+else
+  pgv="$(psql --version 2>/dev/null | grep -o '[0-9]\+' | head -1)"
+  [ "${pgv:-0}" -ge 17 ] && ok "psql $pgv" || warn "psql major is '${pgv:-none}' (CI uses 17)"
+  check "postgres server accepts connections" pg_isready -h "$PG_HOST" -p "$PG_PORT"
+  have redis-cli && check "redis answers PING" bash -c "[ \"\$(redis-cli -u '$REDIS_URL' ping)\" = PONG ]" || bad "redis-cli missing"
+fi
+rv="$(rcli info server 2>/dev/null | sed -n 's/^redis_version:\([0-9]*\).*/\1/p')"
 [ "${rv:-0}" -ge 7 ] && ok "redis major $rv" || warn "redis major '${rv:-?}' (need >=7 for BullMQ)"
 if [ ${#FAIL[@]} -gt 0 ]; then echo; echo "${c_bad}Requirements failed; fix them before continuing.${c_off}"; printf ' - %s\n' "${FAIL[@]}"; exit 1; fi
 
@@ -157,13 +191,13 @@ psql_super -c "ALTER ROLE amin_app LOGIN PASSWORD '$PG_APP_PASS'" >/dev/null 2>&
   && check "grant:app-role" npm run grant:app-role -w amin-backend || bad "could not enable amin_app login"
 check "seed:reference (first run)" npm run seed:reference -w amin-backend
 check "seed:reference (second run, idempotent)" npm run seed:reference -w amin-backend
-users="$(PGPASSWORD=$PG_OWNER_PASS psql -h $PG_HOST -U $PG_OWNER -d $DB_NAME -qtAX -c 'select count(*) from users' 2>/dev/null)"
+users="$(psql_as "$PG_OWNER" "$PG_OWNER_PASS" "$DB_NAME" -c 'select count(*) from users' 2>/dev/null)"
 [ "$users" = 0 ] && ok "seed created no users" || bad "users table has '$users' rows after seed (expected 0)"
 
 # ---------------------------------------------------------------- 6. DB role/append-only checks
 step "6. Append-only and role privileges (connected as amin_app)"
-appsql() { PGPASSWORD=$PG_APP_PASS psql -h $PG_HOST -U amin_app -d $DB_NAME -qtAX -v ON_ERROR_STOP=1 -c "$1"; }
-ownersql() { PGPASSWORD=$PG_OWNER_PASS psql -h $PG_HOST -U $PG_OWNER -d $DB_NAME -qtAX -v ON_ERROR_STOP=1 -c "$1"; }
+appsql() { psql_as amin_app "$PG_APP_PASS" "$DB_NAME" -c "$1"; }
+ownersql() { psql_as "$PG_OWNER" "$PG_OWNER_PASS" "$DB_NAME" -c "$1"; }
 check "amin_app can SELECT ledger_entries" appsql "select count(*) from ledger_entries"
 ! appsql "update ledger_entries set amount=amount" >/dev/null 2>&1 && ok "amin_app cannot UPDATE ledger_entries" || bad "amin_app CAN update ledger_entries"
 ! appsql "delete from ledger_entries" >/dev/null 2>&1 && ok "amin_app cannot DELETE ledger_entries" || bad "amin_app CAN delete ledger_entries"
@@ -193,7 +227,7 @@ if [ -z "$(git status --porcelain packages/contracts)" ]; then ok "contracts are
 # ---------------------------------------------------------------- 10. live server smoke test
 step "10. Live server (built output, connected as amin_app)"
 PUB="http://127.0.0.1:${PORT:-4000}"; ADM="http://127.0.0.1:${ADMIN_PORT:-4001}"
-redis-cli -u "$REDIS_URL" flushdb >/dev/null 2>&1
+rcli flushdb >/dev/null 2>&1
 ( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development node dist/main.js >"$LOG_DIR/server.log" 2>&1 & echo $! >"$LOG_DIR/server.pid" )
 SRV="$(cat "$LOG_DIR/server.pid")"
 trap 'kill "$SRV" 2>/dev/null' EXIT
@@ -252,9 +286,9 @@ if [ -n "$SID" ]; then
   after="$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: __Host-kif_sid=$SID" "$PUB/me")"
   [ "$after" = 401 ] && ok "old cookie rejected after logout (logout returned $lo)" || bad "old cookie still works after logout ($after; logout $lo)"
 fi
-redis_keys="$(redis-cli -u "$REDIS_URL" --scan | head -50)"
+redis_keys="$(rcli --scan | head -50)"
 if echo "$redis_keys" | grep -q "$PHONE"; then bad "raw phone number found in a Redis key"; else ok "no raw phone number in Redis key names"; fi
-if redis-cli -u "$REDIS_URL" --scan | while read -r k; do redis-cli -u "$REDIS_URL" get "$k" 2>/dev/null; done | grep -q "$CODE"; then bad "raw OTP code found in Redis values"; else ok "no raw OTP code in Redis values"; fi
+if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -q "$CODE"; then bad "raw OTP code found in Redis values"; else ok "no raw OTP code in Redis values"; fi
 code="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/me")"; [ "$code" = 401 ] && ok "GET /me without cookie -> 401" || bad "/me without cookie returned $code"
 code="$(post /auth/legacy-link '{}' k-legacy "$tok")"; [ "$code" = 501 ] && ok "legacy-link -> 501" || warn "legacy-link returned $code (expected 501; may need a session)"
 kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; trap - EXIT
@@ -263,7 +297,7 @@ grep -qiE 'fatal|unhandled' "$LOG_DIR/server.log" && bad "server log contains fa
 # ---------------------------------------------------------------- 11. repeat runs
 if [ $QUICK -eq 0 ]; then
   step "11. Stability: clean Redis, repeated runs, timezones"
-  redis-cli -u "$REDIS_URL" flushdb >/dev/null
+  rcli flushdb >/dev/null
   check "tests pass from empty Redis" npm test -w amin-backend
   for i in 1 2 3; do check "repeat run $i/3" npm test -w amin-backend || break; done
   TZ=UTC check "tests with TZ=UTC" npm test -w amin-backend
