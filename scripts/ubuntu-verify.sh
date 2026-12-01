@@ -256,7 +256,7 @@ if [ -z "$(git status --porcelain packages/contracts)" ]; then ok "contracts are
 step "10. Live server (built output, connected as amin_app)"
 PUB="http://127.0.0.1:${PORT:-4000}"; ADM="http://127.0.0.1:${ADMIN_PORT:-4001}"
 rcli flushdb >/dev/null 2>&1
-( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development node dist/main.js >"$LOG_DIR/server.log" 2>&1 & echo $! >"$LOG_DIR/server.pid" )
+( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development exec node dist/main.js >"$LOG_DIR/server.log" 2>&1 ) & echo $! >"$LOG_DIR/server.pid"
 SRV="$(cat "$LOG_DIR/server.pid")"
 trap 'kill "$SRV" 2>/dev/null' EXIT
 for _ in $(seq 1 30); do curl -fs "$PUB/health" >/dev/null 2>&1 && break; sleep 1; done
@@ -450,7 +450,7 @@ for _ in $(seq 1 30); do curl -s -o /dev/null "$PUB/health" || break; sleep 0.5;
 trap - EXIT
 
 # 7. ADMIN_ALLOWED_CIDRS (restart with a range that excludes this machine)
-( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development ADMIN_ALLOWED_CIDRS="203.0.113.0/24" node dist/main.js >"$LOG_DIR/server-cidr.log" 2>&1 & echo $! >"$LOG_DIR/server-cidr.pid" )
+( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development ADMIN_ALLOWED_CIDRS="203.0.113.0/24" exec node dist/main.js >"$LOG_DIR/server-cidr.log" 2>&1 ) & echo $! >"$LOG_DIR/server-cidr.pid"
 SRV2="$(cat "$LOG_DIR/server-cidr.pid")"; trap 'kill "$SRV2" 2>/dev/null' EXIT
 for _ in $(seq 1 30); do curl -fs "$PUB/health" >/dev/null 2>&1 && break; sleep 1; done
 c="$(curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' "$ADM/admin/csrf")"
