@@ -770,7 +770,7 @@ None of these block the phases before the one listed.
 | 6 | Customer identity (OTP, sessions) | B | ☑ | 6acc306 |
 | 7 | Staff identity, RBAC, admin audit | B/A | ☑ | 285d945 |
 | 8 | Admin app scaffold | A | ☑ | f596a45 |
-| 9 | Passkeys & step-up | B/C | ☑ | (see log) |
+| 9 | Passkeys & step-up | B/C | ☑ | 33e88ca |
 | 10 | KYC & bank accounts | B | ☐ | |
 | 11 | Policy engine, wallet & pockets API | B | ☐ | |
 | 12 | Client API foundation | C | ☐ | |
