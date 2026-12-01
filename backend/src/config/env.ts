@@ -53,6 +53,20 @@ const schema = z.object({
   /** The Verify/Lookup template that carries the OTP as `%token`. */
   KAVENEGAR_OTP_TEMPLATE: z.string().min(1).optional(),
   /**
+   * Identity, KYC and bank-account inquiries (DEVELOPMENT_PLAN.md D6). `fake` answers from in-memory rules
+   * and is refused in production. `none` has no provider behind it: every inquiry answers 503
+   * `KYC_PROVIDER_UNAVAILABLE`. The real Finnotech or Jibit adapter is added when a contract exists.
+   */
+  KYC_PROVIDER: z.enum(["fake", "none"]).default("fake"),
+  /**
+   * Shared secret the provider sends in `X-Webhook-Secret` when it calls `POST /webhooks/kyc`. Unset: the
+   * webhook answers 404. The webhook only tells us *which* case changed; the decision is re-read from the
+   * provider, so a forged call can at worst trigger a status check.
+   */
+  KYC_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** How often the poller re-checks pending provider cases. 0 turns it off. */
+  KYC_POLL_MS: z.coerce.number().int().min(0).default(60_000),
+  /**
    * WebAuthn relying party. `WEBAUTHN_RP_ID` is a registrable domain suffix of the customer app's host
    * (default: that host, e.g. `localhost` or `app.example.ir`). Passkeys are bound to it for good:
    * changing it makes every registered passkey unusable. `WEBAUTHN_ORIGIN` is the exact origin the
@@ -83,6 +97,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (env.NODE_ENV === "production" && env.SMS_PROVIDER === "fake") {
     throw new Error("Invalid environment: SMS_PROVIDER=fake is not allowed in production");
+  }
+  if (env.NODE_ENV === "production" && env.KYC_PROVIDER === "fake") {
+    throw new Error("Invalid environment: KYC_PROVIDER=fake is not allowed in production");
   }
   const origin = new URL(env.WEBAUTHN_ORIGIN ?? env.CLIENT_ORIGIN);
   const rpId = env.WEBAUTHN_RP_ID ?? origin.hostname;

@@ -48,7 +48,12 @@ export const userView = z.object({
   id: z.uuid(),
   phone: z.string().describe("E.164, e.g. +989121234567"),
   fullName: z.string().nullable(),
-  kycLevel: z.number().int().min(1).max(3),
+  kycLevel: z
+    .number()
+    .int()
+    .min(0)
+    .max(3)
+    .describe("0 = identity not verified yet; 1-3 are the KYC levels (see GET /kyc)"),
 });
 export type UserView = z.infer<typeof userView>;
 

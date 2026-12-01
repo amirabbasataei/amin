@@ -4,6 +4,7 @@ import { DatabaseModule } from "../database/database.module";
 import { HealthModule } from "../health/health.module";
 import { DomainModule } from "../domain/domain.module";
 import { IdentityModule } from "../identity/identity.module";
+import { KycModule } from "../kyc/kyc.module";
 import { OutboxRelay } from "../outbox/outbox.relay";
 import { PublicCsrfController } from "../platform/csrf/csrf.controllers";
 import { platformConfig } from "../platform/platform.config";
@@ -21,6 +22,7 @@ export class PublicModule {
         HealthModule,
         DomainModule,
         IdentityModule.forRoot(env),
+        KycModule.forRoot(env),
       ],
       controllers: [PublicCsrfController],
       providers: [OutboxRelay],

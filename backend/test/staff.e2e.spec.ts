@@ -1122,6 +1122,7 @@ withDb("staff sign-in, sessions and RBAC (postgres)", () => {
       db,
       env: {
         NODE_ENV: "production",
+        KYC_PROVIDER: "none",
         SMS_PROVIDER: "kavenegar",
         KAVENEGAR_API_KEY: "unused",
         KAVENEGAR_OTP_TEMPLATE: "unused",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-9.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-10.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -184,7 +184,12 @@ setenv REDIS_URL "$REDIS_URL"
 setenv REDIS_URL_TEST "$REDIS_URL"
 setenv COOKIE_SECRET "$secret"
 setenv SMS_PROVIDER fake
-ok ".env configured (SMS_PROVIDER=fake, tests use $DB_TEST)"
+# Phase 10: the fake identity/KYC/bank providers, a webhook secret the script can send, and a fast poller so a
+# pending level-2 case is decided within a few seconds (the fake approves a case 2 s after it opens).
+setenv KYC_PROVIDER fake
+setenv KYC_WEBHOOK_SECRET verify-webhook-secret-0123456789
+setenv KYC_POLL_MS 1000
+ok ".env configured (SMS_PROVIDER=fake, KYC_PROVIDER=fake, tests use $DB_TEST)"
 # The backend scripts read their settings from the environment, so export the file. The root checks below
 # run through NOENV so NODE_ENV/PORT do not leak into the client build or Jest.
 set -a; . "$ENVF"; set +a
@@ -212,7 +217,7 @@ ownersql() { psql_as "$PG_OWNER" "$PG_OWNER_PASS" "$DB_NAME" -c "$1"; }
 check "amin_app can SELECT ledger_entries" appsql "select count(*) from ledger_entries"
 ! appsql "update ledger_entries set amount=amount" >/dev/null 2>&1 && ok "amin_app cannot UPDATE ledger_entries" || bad "amin_app CAN update ledger_entries"
 ! appsql "delete from ledger_entries" >/dev/null 2>&1 && ok "amin_app cannot DELETE ledger_entries" || bad "amin_app CAN delete ledger_entries"
-! appsql "update audit_log set id=id" >/dev/null 2>&1 && ok "amin_app cannot UPDATE audit_log" || bad "amin_app CAN update audit_log"
+! appsql "update audit_log set seq=seq" >/dev/null 2>&1 && ok "amin_app cannot UPDATE audit_log" || bad "amin_app CAN update audit_log"
 ! appsql "delete from audit_log" >/dev/null 2>&1 && ok "amin_app cannot DELETE audit_log" || bad "amin_app CAN delete audit_log"
 check "amin_app can SELECT staff_users" appsql "select count(*) from staff_users"
 ! appsql "delete from staff_users" >/dev/null 2>&1 && ok "amin_app cannot DELETE staff_users" || bad "amin_app CAN delete staff_users"
@@ -225,6 +230,18 @@ check "amin_app can SELECT passkeys" appsql "select count(*) from passkeys"
 ! appsql "update passkeys set public_key = public_key" >/dev/null 2>&1 && ok "amin_app cannot rewrite a passkey's public key" || bad "amin_app CAN update passkeys.public_key"
 ! appsql "update passkeys set credential_id = credential_id" >/dev/null 2>&1 && ok "amin_app cannot rewrite a passkey's credential id" || bad "amin_app CAN update passkeys.credential_id"
 ! appsql "update passkeys set user_id = user_id" >/dev/null 2>&1 && ok "amin_app cannot move a passkey to another user" || bad "amin_app CAN update passkeys.user_id"
+# Phase 10: KYC cases and bank accounts are never deleted, and the facts they record never change
+check "amin_app can SELECT kyc_cases" appsql "select count(*) from kyc_cases"
+! appsql "delete from kyc_cases" >/dev/null 2>&1 && ok "amin_app cannot DELETE kyc_cases" || bad "amin_app CAN delete kyc_cases"
+! appsql "update kyc_cases set level = level" >/dev/null 2>&1 && ok "amin_app cannot change the level of a KYC case" || bad "amin_app CAN update kyc_cases.level"
+! appsql "update kyc_cases set user_id = user_id" >/dev/null 2>&1 && ok "amin_app cannot move a KYC case to another user" || bad "amin_app CAN update kyc_cases.user_id"
+check "amin_app can UPDATE kyc_cases.status (a decision)" appsql "update kyc_cases set status = status where false"
+check "amin_app can SELECT bank_accounts" appsql "select count(*) from bank_accounts"
+! appsql "delete from bank_accounts" >/dev/null 2>&1 && ok "amin_app cannot DELETE bank_accounts (removal sets deleted_at)" || bad "amin_app CAN delete bank_accounts"
+! appsql "update bank_accounts set iban = iban" >/dev/null 2>&1 && ok "amin_app cannot rewrite an IBAN" || bad "amin_app CAN update bank_accounts.iban"
+! appsql "update bank_accounts set user_id = user_id" >/dev/null 2>&1 && ok "amin_app cannot move a bank account to another user" || bad "amin_app CAN update bank_accounts.user_id"
+! appsql "update bank_accounts set match_status = match_status" >/dev/null 2>&1 && ok "amin_app cannot change a bank account's verification result" || bad "amin_app CAN update bank_accounts.match_status"
+check "amin_app can UPDATE bank_accounts.deleted_at" appsql "update bank_accounts set deleted_at = deleted_at where false"
 
 # ---------------------------------------------------------------- 7. root gate
 step "7. Root gate: typecheck, lint, test, build"
@@ -546,6 +563,97 @@ nottl=0; for k in $(rcli --scan --pattern 'pk:*') $(rcli --scan --pattern 'stepu
 [ "$nottl" -eq 0 ] && ok "every passkey challenge and step-up key in Redis has a TTL" || bad "$nottl passkey/step-up key(s) in Redis have no TTL"
 if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -qE 'attestationObject|clientDataJSON|"signature"'; then bad "a raw WebAuthn response is stored in Redis"; else ok "no raw WebAuthn response in Redis"; fi
 grep -aiE 'attestationObject|clientDataJSON|authenticatorData' "$LOG_DIR/server.log" | head -1 | grep -q . && bad "a WebAuthn payload appears in server.log" || ok "no WebAuthn payload in server.log"
+
+# ---- 10e. KYC and bank accounts over HTTP, with the fake providers (Phase 10)
+step "10e. KYC levels, limits and bank accounts (fake providers; the poller runs every second)"
+# Fake rules (backend/src/kyc/fakes.ts): a national ID starting with 9 belongs to another mobile number; an IBAN
+# ending in 1 is owned by the verified person «علی رضایی», 9 by someone else, 8 is unknown, 7 is closed.
+mknid() { node -e 'const n=process.argv[1];let s=0;for(let i=0;i<9;i++)s+=n[i]*(10-i);const r=s%11;console.log(n+(r<2?r:11-r))' "$1"; }
+mkiban() { node -e 'const b=process.argv[1];let r=0;for(const ch of b+"182700")r=(r*10+Number(ch))%97;console.log("IR"+String(98-r).padStart(2,"0")+b)' "$1"; }
+# Random per run: the database keeps its rows between runs, and a national ID or a mobile number is unique.
+RND8="$(shuf -i 10000000-99999999 -n 1)"; RND7="$(shuf -i 1000000-9999999 -n 1)"
+NID="$(mknid "1$RND8")"; STRANGER_NID="$(mknid "9$RND8")"
+IBAN_OWN="$(mkiban "05401051800${RND8}001")"; IBAN_OTHER="$(mkiban "05401051800${RND8}009")"
+IBAN_BADSUM="IR00${IBAN_OWN:4}"
+J2="$LOG_DIR/jar-kyc.txt"; rm -f "$J2"
+PHONE2="0937${RND7}"; E2="+98937${RND7}"
+KTOK="$(curl -s -c "$J2" -b "$J2" "$PUB/csrf" | csrf_from)"
+kcall() { # kcall METHOD path [json]  -> status; body in last.json. Sends the CSRF token, Origin and a fresh UUID v4 key.
+  curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' -c "$J2" -b "$J2" -X "$1" "$PUB$2" \
+    -H "Origin: $ORIGIN" -H "x-csrf-token: $KTOK" -H "Idempotency-Key: $(uuid)" -H 'content-type: application/json' \
+    ${3:+-d "$3"}
+}
+kcall POST /auth/otp/request "{\"phone\":\"$PHONE2\"}" >/dev/null; sleep 1
+KCODE="$(grep -aoE "one-time code for \\$E2: [0-9]{6}" "$LOG_DIR/server.log" | tail -1 | grep -oE '[0-9]{6}$')"
+c="$(kcall POST /auth/otp/verify "{\"phone\":\"$PHONE2\",\"code\":\"$KCODE\"}")"
+KTOK="$(csrf_from < "$LOG_DIR/last.json")"
+[[ "$c" = 200 ]] && ok "second customer signed in for the KYC checks" || bad "KYC customer sign-in returned $c: $(cat "$LOG_DIR/last.json")"
+grep -q '"kycLevel":0' "$LOG_DIR/last.json" && ok "a new account starts at KYC level 0" || bad "new account is not at level 0: $(cat "$LOG_DIR/last.json")"
+
+c="$(kcall POST /bank-accounts "{\"iban\":\"$IBAN_OWN\"}")"
+[ "$c" = 403 ] && grep -q KYC_REQUIRED "$LOG_DIR/last.json" && ok "a bank account needs a verified identity first (403 KYC_REQUIRED)" || bad "bank account at level 0 returned $c"
+c="$(kcall POST /kyc/2/start '{}')"
+[ "$c" = 409 ] && grep -q KYC_PREREQUISITE "$LOG_DIR/last.json" && ok "level 2 needs level 1 first (409 KYC_PREREQUISITE)" || bad "level 2 at level 0 returned $c"
+c="$(kcall POST /kyc/identity "{\"nationalId\":\"${NID%?}0\",\"birthDate\":{\"year\":1370,\"month\":5,\"day\":17}}")"
+[ "$c" = 400 ] && grep -q NATIONAL_ID_INVALID "$LOG_DIR/last.json" && ok "a national ID with a bad check digit is refused (400)" || bad "bad national ID returned $c (is the digit really wrong? $NID)"
+c="$(kcall POST /kyc/identity "{\"nationalId\":\"$STRANGER_NID\",\"birthDate\":{\"year\":1370,\"month\":5,\"day\":17}}")"
+[ "$c" = 422 ] && grep -q KYC_IDENTITY_MISMATCH "$LOG_DIR/last.json" && ok "Shahkar mismatch is refused (422 KYC_IDENTITY_MISMATCH)" || bad "mismatching national ID returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(kcall PATCH /me '{"kycLevel":3}')"
+[[ "$c" = 404 || "$c" = 405 ]] && ok "there is no way to set your own level ($c)" || bad "PATCH /me returned $c"
+c="$(kcall POST /kyc/identity "{\"nationalId\":\"$NID\",\"birthDate\":{\"year\":1370,\"month\":5,\"day\":17}}")"
+[ "$c" = 200 ] && ok "identity verified (level 1)" || bad "identity check returned $c: $(cat "$LOG_DIR/last.json")"
+me2="$(curl -s -b "$J2" "$PUB/me")"; echo "$me2" | grep -q '"kycLevel":1' && ok "GET /me shows level 1" || bad "GET /me after identity: $me2"
+lim="$(curl -s -b "$J2" "$PUB/me/limits")"; echo "$lim" | grep -q '"dailyTxMinor":"50000000"' && ok "GET /me/limits reads the level-1 row from kyc_limits" || bad "limits: $lim"
+c="$(kcall POST /kyc/identity "{\"nationalId\":\"$NID\",\"birthDate\":{\"year\":1370,\"month\":5,\"day\":17}}")"
+[ "$c" = 409 ] && ok "identity cannot be verified twice (409)" || bad "second identity check returned $c"
+
+# bank accounts
+c="$(kcall POST /bank-accounts "{\"iban\":\"$IBAN_BADSUM\"}")"
+[ "$c" = 400 ] && grep -q IBAN_INVALID "$LOG_DIR/last.json" && ok "an IBAN with a wrong checksum is refused (400 IBAN_INVALID)" || bad "bad IBAN returned $c"
+c="$(kcall POST /bank-accounts "{\"iban\":\"$IBAN_OTHER\"}")"
+[ "$c" = 422 ] && grep -q BANK_OWNER_MISMATCH "$LOG_DIR/last.json" && ok "someone else's IBAN is refused (422 BANK_OWNER_MISMATCH)" || bad "foreign IBAN returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(kcall POST /bank-accounts "{\"iban\":\"$IBAN_OWN\"}")"
+[ "$c" = 201 ] && ok "the customer's own IBAN is added (201)" || bad "own IBAN returned $c: $(cat "$LOG_DIR/last.json")"
+grep -q "$IBAN_OWN" "$LOG_DIR/last.json" && bad "the response carries the full IBAN" || ok "the response shows the IBAN masked"
+BANK_ID="$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$LOG_DIR/last.json" | head -1)"
+c="$(kcall POST /bank-accounts "{\"iban\":\"$IBAN_OWN\"}")"
+[ "$c" = 409 ] && ok "the same IBAN twice is refused (409)" || bad "duplicate IBAN returned $c"
+c="$(kcall DELETE "/bank-accounts/$BANK_ID")"
+[ "$c" = 401 ] && grep -q STEP_UP_REQUIRED "$LOG_DIR/last.json" && grep -q bank_account "$LOG_DIR/last.json" && ok "removing a bank account needs a step-up (401 STEP_UP_REQUIRED, purpose bank_account)" || bad "DELETE without step-up returned $c: $(cat "$LOG_DIR/last.json")"
+prep="$(curl -si -X OPTIONS "$PUB/bank-accounts/$BANK_ID" -H "Origin: $ORIGIN" -H 'Access-Control-Request-Method: DELETE' -H 'Access-Control-Request-Headers: x-csrf-token,idempotency-key')"
+echo "$prep" | grep -qi '^access-control-allow-methods:.*DELETE' && ok "CORS preflight allows DELETE for /bank-accounts/{id}" || bad "CORS preflight does not allow DELETE for bank accounts"
+curl -s -b "$J2" "$PUB/bank-accounts" | grep -q '"bankName":"بانک پارسیان"' && ok "GET /bank-accounts lists the account with its bank name" || bad "bank account list lacks the account"
+
+# level 2: a provider case, decided by the poller or the webhook (never by the customer)
+decided_before="$(ownersql "select count(*) from audit_log where action = 'kyc.case_decided'")"
+c="$(kcall POST /kyc/2/start '{}')"
+[ "$c" = 201 ] && grep -q '"status":"pending"' "$LOG_DIR/last.json" && ok "level-2 case opened (201, pending)" || bad "level-2 start returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(kcall POST /kyc/2/start '{}')"
+[ "$c" = 409 ] && grep -q KYC_CASE_OPEN "$LOG_DIR/last.json" && ok "a second open case is refused (409 KYC_CASE_OPEN)" || bad "second start returned $c"
+REF="$(ownersql "select provider_ref from kyc_cases where level = 2 order by created_at desc limit 1")"
+whook() { curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' -X POST "$PUB/webhooks/kyc" -H 'content-type: application/json' ${1:+-H "x-webhook-secret: $1"} -d "{\"providerRef\":\"$REF\"}"; }
+c="$(whook "")"; [ "$c" = 403 ] && ok "webhook without the secret -> 403" || bad "webhook without secret returned $c"
+c="$(whook "wrong-secret-0123456789")"; [ "$c" = 403 ] && ok "webhook with a wrong secret -> 403" || bad "webhook with wrong secret returned $c"
+sleep 4   # the fake approves 2 s after opening; the poller (KYC_POLL_MS=1000) then applies it
+c="$(whook "$KYC_WEBHOOK_SECRET")"; [ "$c" = 200 ] && ok "webhook with the secret -> 200" || bad "webhook with the secret returned $c"
+me2="$(curl -s -b "$J2" "$PUB/me")"; echo "$me2" | grep -q '"kycLevel":2' && ok "the provider's approval raised the level to 2" || bad "level not 2 after the case was approved: $me2"
+decided_after="$(ownersql "select count(*) from audit_log where action = 'kyc.case_decided'")"
+[ "$((decided_after - decided_before))" = 1 ] && ok "the case was decided exactly once (poller and webhook did not both apply it)" || bad "kyc.case_decided rows went $decided_before -> $decided_after (expected +1)"
+
+# what must never be at rest or in logs
+for act in kyc.identity_verified kyc.identity_failed kyc.case_started kyc.case_decided kyc.level_changed bank_account.added bank_account.rejected; do
+  n="$(ownersql "select count(*) from audit_log where action = '$act'")"
+  [ "${n:-0}" -ge 1 ] 2>/dev/null && ok "audit_log has $act ($n)" || bad "audit_log has no $act entry"
+done
+n="$(ownersql "select count(*) from users where national_id_enc like '%$NID%' or national_id_hash like '%$NID%'")"
+[ "${n:-1}" = 0 ] && ok "the national ID is not in the users table in the clear" || bad "the national ID is stored in the clear"
+n="$(ownersql "select count(*) from users where national_id_enc like 'v1:%' and national_id_hash is not null and identity_verified_at is not null")"
+[ "${n:-0}" -ge 1 ] 2>/dev/null && ok "the national ID is stored sealed (v1:...) with a lookup hash" || bad "no sealed national ID found"
+ownersql "select string_agg(coalesce(before::text,'')||coalesce(after::text,'')||coalesce(target_id,''), ',') from audit_log" | grep -qE "$NID|$STRANGER_NID|$IBAN_OWN|$IBAN_OTHER|مریم" && bad "a national ID, IBAN or stranger's name is in audit_log" || ok "no national ID, IBAN or stranger's name in audit_log"
+grep -aqE "$NID|$STRANGER_NID|$IBAN_OWN|$IBAN_OTHER" "$LOG_DIR/server.log" && bad "a national ID or IBAN appears in server.log" || ok "no national ID or IBAN in server.log"
+if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -qE "$NID|$IBAN_OWN"; then bad "a national ID or IBAN is in Redis"; else ok "no national ID or IBAN in Redis"; fi
+nottl=0; for k in $(rcli --scan --pattern 'kyc:*') $(rcli --scan --pattern 'bank:*'); do [ "$(rcli ttl "$k" | tr -d '\r')" -gt 0 ] 2>/dev/null || nottl=$((nottl+1)); done
+[ "$nottl" -eq 0 ] && ok "every KYC and bank rate-limit key in Redis has a TTL" || bad "$nottl KYC/bank key(s) in Redis have no TTL"
 
 kill "$SRV" 2>/dev/null
 for _ in $(seq 1 30); do kill -0 "$SRV" 2>/dev/null || break; sleep 0.5; done

@@ -174,6 +174,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in customer's verified bank accounts */
+        get: operations["bankAccounts_list"];
+        put?: never;
+        /** Add a bank account (IBAN) after an owner inquiry */
+        post: operations["bankAccounts_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bank-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a bank account */
+        delete: operations["bankAccounts_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/csrf": {
         parameters: {
             query?: never;
@@ -208,6 +243,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kyc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** KYC level, identity state and verification cases */
+        get: operations["kyc_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kyc/{level}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the verification for KYC level 2 or 3 */
+        post: operations["kyc_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kyc/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify the national ID (KYC level 1) */
+        post: operations["kyc_identity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -217,6 +303,23 @@ export interface paths {
         };
         /** The signed-in customer */
         get: operations["me_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transaction limits for the signed-in customer's KYC level */
+        get: operations["limits_limits"];
         put?: never;
         post?: never;
         delete?: never;
@@ -311,6 +414,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/webhooks/kyc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** KYC provider webhook: a case may have changed */
+        post: operations["kycWebhook_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -320,7 +440,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
+            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "NATIONAL_ID_INVALID" | "KYC_IDENTITY_MISMATCH" | "KYC_IDENTITY_IN_USE" | "KYC_ALREADY_VERIFIED" | "KYC_PREREQUISITE" | "KYC_CASE_OPEN" | "KYC_PROVIDER_UNAVAILABLE" | "IBAN_INVALID" | "IBAN_NOT_FOUND" | "BANK_OWNER_MISMATCH" | "BANK_ACCOUNT_EXISTS" | "BANK_ACCOUNT_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
             params: {
                 [key: string]: unknown;
             };
@@ -573,6 +693,7 @@ export interface operations {
                             /** @description E.164, e.g. +989121234567 */
                             phone: string;
                             fullName: string | null;
+                            /** @description 0 = identity not verified yet; 1-3 are the KYC levels (see GET /kyc) */
                             kycLevel: number;
                         };
                         /** @description The CSRF token for the new session: use it from now on instead of the earlier one. */
@@ -722,6 +843,7 @@ export interface operations {
                             /** @description E.164, e.g. +989121234567 */
                             phone: string;
                             fullName: string | null;
+                            /** @description 0 = identity not verified yet; 1-3 are the KYC levels (see GET /kyc) */
                             kycLevel: number;
                         };
                         /** @description The CSRF token for the new session: use it from now on instead of the earlier one. */
@@ -1116,6 +1238,245 @@ export interface operations {
             };
         };
     };
+    bankAccounts_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bankAccounts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description Masked, e.g. IR12****…3456 */
+                            iban: string;
+                            bankCode: string;
+                            bankName: string;
+                            /** @description The name the bank returned, which matched the verified name */
+                            ownerName: string;
+                            /** @description ISO 8601, UTC */
+                            verifiedAt: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    bankAccounts_add: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    iban: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added and verified */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description Masked, e.g. IR12****…3456 */
+                        iban: string;
+                        bankCode: string;
+                        bankName: string;
+                        /** @description The name the bank returned, which matched the verified name */
+                        ownerName: string;
+                        /** @description ISO 8601, UTC */
+                        verifiedAt: string;
+                        /** @description ISO 8601, UTC */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    bankAccounts_remove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`), or a fresh OTP/passkey check is missing (`STEP_UP_REQUIRED`, `params.purpose` and `params.methods`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     publicCsrf_get: {
         parameters: {
             query?: never;
@@ -1197,6 +1558,269 @@ export interface operations {
             };
         };
     };
+    kyc_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        level: number;
+                        identity: {
+                            verified: boolean;
+                            /** @description Masked, e.g. ******1234 */
+                            nationalId: string | null;
+                            firstName: string | null;
+                            lastName: string | null;
+                        };
+                        nextLevel: number | null;
+                        /** @description Whether `POST /kyc/{nextLevel}/start` (or /kyc/identity) is allowed now */
+                        canStartNext: boolean;
+                        cases: {
+                            /** Format: uuid */
+                            id: string;
+                            level: number;
+                            /** @enum {string} */
+                            status: "pending" | "approved" | "rejected" | "expired";
+                            /** @description Machine code for a rejection, e.g. MOBILE_MISMATCH */
+                            reasonCode: string | null;
+                            /** @description Where to finish the provider's hosted check; null when nothing more is needed */
+                            redirectUrl: string | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            decidedAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kyc_start: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                level: "2" | "3";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A pending case */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        case: {
+                            /** Format: uuid */
+                            id: string;
+                            level: number;
+                            /** @enum {string} */
+                            status: "pending" | "approved" | "rejected" | "expired";
+                            /** @description Machine code for a rejection, e.g. MOBILE_MISMATCH */
+                            reasonCode: string | null;
+                            /** @description Where to finish the provider's hosted check; null when nothing more is needed */
+                            redirectUrl: string | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            decidedAt: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kyc_identity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    nationalId: string;
+                    birthDate: {
+                        year: number;
+                        month: number;
+                        day: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Level 1 reached */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        level: number;
+                        firstName: string;
+                        lastName: string;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     me_me: {
         parameters: {
             query?: never;
@@ -1218,7 +1842,63 @@ export interface operations {
                         /** @description E.164, e.g. +989121234567 */
                         phone: string;
                         fullName: string | null;
+                        /** @description 0 = identity not verified yet; 1-3 are the KYC levels (see GET /kyc) */
                         kycLevel: number;
+                    };
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    limits_limits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        level: number;
+                        /** @description Rial minor units as a decimal string; null = no per-transaction cap */
+                        perTxMinor: string | null;
+                        dailyTxMinor: string;
+                        dailyWithdrawMinor: string;
+                        /** @description ISO 8601; null at level 0 (nothing is allowed) */
+                        effectiveFrom: string | null;
                     };
                 };
             };
@@ -1664,6 +2344,62 @@ export interface operations {
             };
             /** @description CSRF check failed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kycWebhook_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    providerRef: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

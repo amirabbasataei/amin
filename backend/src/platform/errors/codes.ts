@@ -24,6 +24,25 @@ export const PROBLEM_CODES = {
   SMS_UNAVAILABLE: { status: 503, title: "The one-time code could not be sent" },
   PASSKEY_INVALID: { status: 400, title: "The passkey could not be verified" },
   PASSKEY_LIMIT: { status: 409, title: "The maximum number of passkeys is registered" },
+  // KYC and bank accounts (Phase 10)
+  NATIONAL_ID_INVALID: { status: 400, title: "The national ID is not valid" },
+  KYC_IDENTITY_MISMATCH: {
+    status: 422,
+    title: "The national ID does not belong to this mobile number",
+  },
+  KYC_IDENTITY_IN_USE: {
+    status: 409,
+    title: "This national ID is already used by another account",
+  },
+  KYC_ALREADY_VERIFIED: { status: 409, title: "The identity is already verified" },
+  KYC_PREREQUISITE: { status: 409, title: "A lower KYC level must be completed first" },
+  KYC_CASE_OPEN: { status: 409, title: "A verification for this level is already in progress" },
+  KYC_PROVIDER_UNAVAILABLE: { status: 503, title: "The verification service is unavailable" },
+  IBAN_INVALID: { status: 400, title: "The IBAN is not valid" },
+  IBAN_NOT_FOUND: { status: 422, title: "No active account was found for this IBAN" },
+  BANK_OWNER_MISMATCH: { status: 422, title: "The account owner does not match the verified name" },
+  BANK_ACCOUNT_EXISTS: { status: 409, title: "This bank account is already added" },
+  BANK_ACCOUNT_LIMIT: { status: 409, title: "The maximum number of bank accounts is added" },
   APPROVAL_SELF_FORBIDDEN: { status: 403, title: "A request cannot be approved by its maker" },
   // Staff (admin listener)
   INVALID_CREDENTIALS: { status: 401, title: "Wrong login or password" },

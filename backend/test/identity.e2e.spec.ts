@@ -47,6 +47,7 @@ describe("identity routes (no database needed)", () => {
       "POST /auth/passkey/login/verify",
       "GET /csrf",
       "GET /health",
+      "POST /webhooks/kyc",
     ]);
     const closed = listRoutes(t.app)
       .filter((r) => !r.publicReason)
@@ -56,7 +57,14 @@ describe("identity routes (no database needed)", () => {
       "POST /auth/step-up/otp/request",
       "POST /auth/step-up/passkey",
       "POST /auth/step-up/passkey/options",
+      "GET /bank-accounts",
+      "POST /bank-accounts",
+      "DELETE /bank-accounts/{id}",
+      "GET /kyc",
+      "POST /kyc/{level}/start",
+      "POST /kyc/identity",
       "GET /me",
+      "GET /me/limits",
       "GET /me/passkeys",
       "POST /me/passkeys",
       "DELETE /me/passkeys/{id}",
@@ -191,7 +199,7 @@ withDb("customer sign-in (postgres)", () => {
       id: body.user.id,
       phone: E164,
       fullName: null,
-      kycLevel: 1,
+      kycLevel: 0,
     });
   });
 
@@ -211,6 +219,7 @@ withDb("customer sign-in (postgres)", () => {
       db,
       env: {
         NODE_ENV: "production",
+        KYC_PROVIDER: "none",
         SMS_PROVIDER: "kavenegar",
         KAVENEGAR_API_KEY: "unused",
         KAVENEGAR_OTP_TEMPLATE: "unused",

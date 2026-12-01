@@ -78,6 +78,7 @@ describe("environment rules for the SMS provider", () => {
       loadEnv({
         ...baseEnv,
         NODE_ENV: "production",
+        KYC_PROVIDER: "none",
         SMS_PROVIDER: "kavenegar",
         KAVENEGAR_API_KEY: "k",
         KAVENEGAR_OTP_TEMPLATE: "otp",
