@@ -769,7 +769,7 @@ None of these block the phases before the one listed.
 | 5 | Domain schema & ledger v2 | B | ☑ | 6566dae |
 | 6 | Customer identity (OTP, sessions) | B | ☑ | 6acc306 |
 | 7 | Staff identity, RBAC, admin audit | B/A | ☑ | 285d945 |
-| 8 | Admin app scaffold | A | ☑ | |
+| 8 | Admin app scaffold | A | ☑ | f596a45 |
 | 9 | Passkeys & step-up | B/C | ☐ | |
 | 10 | KYC & bank accounts | B | ☐ | |
 | 11 | Policy engine, wallet & pockets API | B | ☐ | |
