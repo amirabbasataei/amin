@@ -261,10 +261,28 @@ fi
 
 # ---------------------------------------------------------------- 7b. admin app browser tests
 step "7b. Admin app: browser tests (Playwright, Chromium + Firefox, API faked with page.route)"
-if [ $INSTALL -eq 1 ]; then
-  check "playwright browsers + system libraries" bash -c "cd admin && npx playwright install --with-deps chromium firefox"
+# Playwright always downloads its own pinned Chrome for Testing build (cdn.playwright.dev, blocked from some
+# countries), even when Chrome is installed. If Google Chrome is on this machine, drive that one instead
+# (`channel: "chrome"`; the virtual authenticator is a Chrome DevTools feature, so it works too) and only try to
+# download Firefox; when Firefox cannot be downloaded the Firefox project is dropped with a warning.
+# Force the old behaviour with PW_USE_SYSTEM_CHROME=0.
+if [ "${PW_USE_SYSTEM_CHROME:-}" != 0 ] && { command -v google-chrome >/dev/null 2>&1 || command -v google-chrome-stable >/dev/null 2>&1; }; then
+  export PW_USE_SYSTEM_CHROME=1
+  ok "using the installed Google Chrome for the browser checks (no Chromium download)"
+  # Firefox is optional in this mode: a failed download drops the Firefox project with a warning.
+  if bash -c "cd admin && npx playwright install firefox" >"$LOG_DIR/playwright_firefox.log" 2>&1; then
+    ok "playwright firefox installed"
+  else
+    export PW_SKIP_FIREFOX=1
+    warn "Firefox could not be downloaded (see .verify-logs/playwright_firefox.log): the Firefox half of the admin browser tests is skipped"
+  fi
 else
-  check "playwright browsers" bash -c "cd admin && npx playwright install chromium firefox"
+  unset PW_USE_SYSTEM_CHROME
+  if [ $INSTALL -eq 1 ]; then
+    check "playwright browsers + system libraries" bash -c "cd admin && npx playwright install --with-deps chromium firefox"
+  else
+    check "playwright browsers" bash -c "cd admin && npx playwright install chromium firefox"
+  fi
 fi
 # The built admin app (from the root gate) is served by the config's webServer on port 3200.
 check "admin browser tests (sign-in, enrolment, RBAC nav, RTL, axe with colour contrast)" $NOENV npm run test:e2e -w amin-admin
@@ -580,8 +598,8 @@ PHONE2="0937${RND7}"; E2="+98937${RND7}"
 KTOK="$(curl -s -c "$J2" -b "$J2" "$PUB/csrf" | csrf_from)"
 kcall() { # kcall METHOD path [json]  -> status; body in last.json. Sends the CSRF token, Origin and a fresh UUID v4 key.
   curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' -c "$J2" -b "$J2" -X "$1" "$PUB$2" \
-    -H "Origin: $ORIGIN" -H "x-csrf-token: $KTOK" -H "Idempotency-Key: $(uuid)" -H 'content-type: application/json' \
-    ${3:+-d "$3"}
+    -H "Origin: $ORIGIN" -H "x-csrf-token: $KTOK" -H "Idempotency-Key: $(uuid)" \
+    ${3:+-H 'content-type: application/json' -d "$3"}   # no content-type without a body: Fastify answers 400 to an empty JSON body
 }
 kcall POST /auth/otp/request "{\"phone\":\"$PHONE2\"}" >/dev/null; sleep 1
 KCODE="$(grep -aoE "one-time code for \\$E2: [0-9]{6}" "$LOG_DIR/server.log" | tail -1 | grep -oE '[0-9]{6}$')"

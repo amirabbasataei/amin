@@ -16,5 +16,14 @@ export default defineConfig({
     timezoneId: "Asia/Tehran",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // PW_USE_SYSTEM_CHROME=1 drives the installed Google Chrome instead of Playwright's own download.
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(process.env.PW_USE_SYSTEM_CHROME ? { channel: "chrome" } : {}),
+      },
+    },
+  ],
 });

@@ -17,15 +17,26 @@ export default defineConfig({
     timezoneId: "Asia/Tehran",
     trace: "retain-on-failure",
   },
+  // PW_USE_SYSTEM_CHROME=1 drives the installed Google Chrome instead of Playwright's own download (for
+  // networks that cannot reach cdn.playwright.dev); PW_SKIP_FIREFOX=1 drops the Firefox project when
+  // Firefox could not be downloaded either. Both default to off: CI runs the full matrix.
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+        ...(process.env.PW_USE_SYSTEM_CHROME ? { channel: "chrome" } : {}),
+      },
     },
-    {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 800 } },
-    },
+    ...(process.env.PW_SKIP_FIREFOX
+      ? []
+      : [
+          {
+            name: "firefox",
+            use: { ...devices["Desktop Firefox"], viewport: { width: 1280, height: 800 } },
+          },
+        ]),
   ],
   webServer: {
     command: "npm run start",
