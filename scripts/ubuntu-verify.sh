@@ -444,7 +444,10 @@ ownersql "select string_agg(coalesce(before::text,'')||coalesce(after::text,'')|
 if grep -qE "$V_PASS|$V_SUPPORT_PASS|$V_SUPPORT_NEW|$SECRET|$SSECRET|$RC1" "$LOG_DIR/server.log"; then bad "a staff password, secret or recovery code appears in server.log"; else ok "no staff secrets in server.log"; fi
 if rcli --scan | grep -q "$V_LOGIN"; then bad "raw staff login in a Redis key"; else ok "no raw staff login in Redis key names"; fi
 if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -qE "$SECRET|$CODE1|$CODE2|$RC1"; then bad "a TOTP secret, code or recovery code in Redis values"; else ok "no TOTP secret or code in Redis values"; fi
-kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null; trap - EXIT
+kill "$SRV" 2>/dev/null
+for _ in $(seq 1 30); do kill -0 "$SRV" 2>/dev/null || break; sleep 0.5; done
+for _ in $(seq 1 30); do curl -s -o /dev/null "$PUB/health" || break; sleep 0.5; done
+trap - EXIT
 
 # 7. ADMIN_ALLOWED_CIDRS (restart with a range that excludes this machine)
 ( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development ADMIN_ALLOWED_CIDRS="203.0.113.0/24" node dist/main.js >"$LOG_DIR/server-cidr.log" 2>&1 & echo $! >"$LOG_DIR/server-cidr.pid" )
@@ -453,8 +456,12 @@ for _ in $(seq 1 30); do curl -fs "$PUB/health" >/dev/null 2>&1 && break; sleep 
 c="$(curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' "$ADM/admin/csrf")"
 [ "$c" = 403 ] && grep -q IP_NOT_ALLOWED "$LOG_DIR/last.json" && ok "ADMIN_ALLOWED_CIDRS: an address outside the range gets 403 IP_NOT_ALLOWED" || bad "ADMIN_ALLOWED_CIDRS did not block (got $c)"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$PUB/health")" = 200 ] && ok "the public port ignores ADMIN_ALLOWED_CIDRS" || bad "public port affected by ADMIN_ALLOWED_CIDRS"
-kill "$SRV2" 2>/dev/null; wait "$SRV2" 2>/dev/null; trap - EXIT
-if grep -qiE 'fatal|unhandled' "$LOG_DIR/server.log"; then bad "server log contains fatal/unhandled errors: $(grep -aiE 'fatal|unhandled' "$LOG_DIR/server.log" | head -3 | cut -c1-300 | tr '\n' '|')"; else ok "no fatal errors in server log"; fi
+kill "$SRV2" 2>/dev/null
+for _ in $(seq 1 30); do kill -0 "$SRV2" 2>/dev/null || break; sleep 0.5; done
+trap - EXIT
+# DomainError lines are expected refusals (e.g. the 501 legacy-link check), not crashes
+FATAL_LINES="$(grep -aiE 'fatal|unhandled' "$LOG_DIR/server.log" | grep -av '"type":"DomainError"' || true)"
+if [ -n "$FATAL_LINES" ]; then bad "server log contains fatal/unhandled errors: $(echo "$FATAL_LINES" | head -3 | cut -c1-300 | tr '\n' '|')"; else ok "no fatal errors in server log"; fi
 
 # ---------------------------------------------------------------- 11. repeat runs
 if [ $QUICK -eq 0 ]; then
