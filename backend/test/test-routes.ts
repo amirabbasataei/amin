@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Module, Param, Post, Query } from "@nestjs/common";
 import { z } from "zod";
 import { CurrentUser, type AuthContext } from "../src/identity/current-user";
+import { RequireStepUp } from "../src/identity/step-up";
 import { InsufficientFundsError } from "../src/ledger/ledger.rules";
 import { DomainError } from "../src/platform/errors/domain-error";
 import {
@@ -108,6 +109,16 @@ class PrivateTestController {
   @Mutation()
   @Endpoint({ summary: "Echoes the signed-in owner" })
   who(@CurrentUser() user: AuthContext) {
+    testState.executions++;
+    return { ownerId: user.ownerId, executions: testState.executions };
+  }
+
+  /** Stands in for a real sensitive action (a withdrawal) until those exist. */
+  @Post("sensitive")
+  @Mutation()
+  @RequireStepUp("withdraw")
+  @Endpoint({ summary: "Needs a fresh step-up for `withdraw`" })
+  sensitive(@CurrentUser() user: AuthContext) {
     testState.executions++;
     return { ownerId: user.ownerId, executions: testState.executions };
   }

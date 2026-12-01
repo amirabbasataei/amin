@@ -51,6 +51,8 @@ export interface TestAppOptions {
   env?: Record<string, string>;
   /** Use a real Redis for rate limiting instead of the in-memory store (needs REDIS_URL_TEST). */
   redisUrl?: string;
+  /** Keep the system clock instead of the fake one (`clock` then does not drive the app). */
+  realClock?: boolean;
 }
 
 /**
@@ -68,20 +70,21 @@ export async function createTestApp(
   const sms = new FakeSmsSender(platformConfig(audience, env));
 
   const root = audience === "admin" ? AdminModule.forRoot(env) : PublicModule.forRoot(env);
-  const moduleRef = await Test.createTestingModule({
+  const builder = Test.createTestingModule({
     imports: [root, ...(options.withTestRoutes && audience === "public" ? [TestRoutesModule] : [])],
   })
     .overrideProvider(PG_POOL)
     .useValue(db)
     .overrideProvider(REDIS)
     .useValue(options.redisUrl ? createRedis(options.redisUrl) : null)
-    .overrideProvider(Clock)
-    .useValue(clock)
     .overrideProvider(BullJobQueue)
     .useValue(queue)
     .overrideProvider(SmsSender)
-    .useValue(sms)
-    .compile();
+    .useValue(sms);
+  // The browser-driven check (`test/live-server.ts`) needs time to pass by itself.
+  const moduleRef = await (
+    options.realClock ? builder : builder.overrideProvider(Clock).useValue(clock)
+  ).compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(env));
   await configureApp(app, platformConfig(audience, env));

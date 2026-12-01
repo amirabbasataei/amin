@@ -1,6 +1,7 @@
 import {
   type CallHandler,
   type ExecutionContext,
+  Inject,
   Injectable,
   type NestInterceptor,
 } from "@nestjs/common";
@@ -41,8 +42,8 @@ export function idempotencyScope(request: FastifyRequest): string {
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
   constructor(
-    private readonly reflector: Reflector,
-    private readonly idempotency: IdempotencyService,
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {

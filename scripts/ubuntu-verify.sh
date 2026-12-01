@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-8.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-9.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -220,6 +220,11 @@ check "amin_app can SELECT staff_users" appsql "select count(*) from staff_users
 ! appsql "insert into staff_role_permissions (role_id, permission) values ('support', 'staff.manage')" >/dev/null 2>&1 && ok "amin_app cannot grant permissions to a role" || bad "amin_app CAN insert staff_role_permissions"
 ! appsql "delete from staff_sessions" >/dev/null 2>&1 && ok "amin_app cannot DELETE staff_sessions" || bad "amin_app CAN delete staff_sessions"
 ! appsql "drop table ledger_entries" >/dev/null 2>&1 && ok "amin_app cannot DROP tables" || bad "amin_app CAN drop tables"
+check "amin_app can SELECT passkeys" appsql "select count(*) from passkeys"
+! appsql "delete from passkeys" >/dev/null 2>&1 && ok "amin_app cannot DELETE passkeys (a passkey is revoked, never deleted)" || bad "amin_app CAN delete passkeys"
+! appsql "update passkeys set public_key = public_key" >/dev/null 2>&1 && ok "amin_app cannot rewrite a passkey's public key" || bad "amin_app CAN update passkeys.public_key"
+! appsql "update passkeys set credential_id = credential_id" >/dev/null 2>&1 && ok "amin_app cannot rewrite a passkey's credential id" || bad "amin_app CAN update passkeys.credential_id"
+! appsql "update passkeys set user_id = user_id" >/dev/null 2>&1 && ok "amin_app cannot move a passkey to another user" || bad "amin_app CAN update passkeys.user_id"
 
 # ---------------------------------------------------------------- 7. root gate
 step "7. Root gate: typecheck, lint, test, build"
@@ -486,6 +491,10 @@ echo "$pre" | grep -qi '^access-control-allow-credentials: true' && ok "CORS: cr
 echo "$pre" | grep -qi '^access-control-allow-headers:.*x-csrf-token' && echo "$pre" | grep -qi '^access-control-allow-headers:.*idempotency-key' && ok "CORS: x-csrf-token and idempotency-key headers allowed" || bad "CORS preflight does not allow the CSRF/idempotency headers"
 evil="$(curl -si -X OPTIONS "$ADM/admin/staff" -H 'Origin: http://evil.example' -H 'Access-Control-Request-Method: PUT')"
 echo "$evil" | grep -qi '^access-control-allow-origin: http://evil.example' && bad "CORS allowed a foreign origin" || ok "CORS: a foreign origin gets no allow-origin"
+# Phase 9: the CORS default is GET, HEAD, POST; a browser DELETE (passkeys, sessions) or PUT (staff role) fails its preflight without this
+echo "$pre" | grep -qi '^access-control-allow-methods:.*PUT' && ok "CORS (admin): PUT is allowed" || bad "CORS (admin) does not allow PUT: $(echo "$pre" | grep -i allow-methods)"
+prep="$(curl -si -X OPTIONS "$PUB/me/passkeys/x" -H "Origin: $ORIGIN" -H 'Access-Control-Request-Method: DELETE' -H 'Access-Control-Request-Headers: x-csrf-token,idempotency-key')"
+echo "$prep" | grep -qi '^access-control-allow-methods:.*DELETE' && ok "CORS (public): DELETE is allowed" || bad "CORS (public) does not allow DELETE: $(echo "$prep" | grep -i allow-methods)"
 # A real browser against the real API: enrol, create a support user, limited nav (admin/e2e-live/live.spec.ts)
 V2_LOGIN="verify-live-$V_SUFFIX@example.org"; V2_PASS="$(openssl rand -hex 12)-Dd3"
 STAFF_BOOTSTRAP_PASSWORD="$V2_PASS" check "staff:create-superadmin (account for the browser run)" \
@@ -497,6 +506,34 @@ if grep -q "$V2_PASS" "$LOG_DIR/server.log" "$LOG_DIR/admin-app.log" 2>/dev/null
 [ -s "$LOG_DIR/admin-app.log" ] && grep -aiE 'error|unhandled' "$LOG_DIR/admin-app.log" | head -3 | grep -q . && warn "admin-app.log has error lines: see .verify-logs/admin-app.log"
 kill "$ADMAPP" 2>/dev/null
 trap 'kill "$SRV" 2>/dev/null' EXIT
+
+# ---- 10d. Passkeys and step-up in a real browser with a virtual authenticator (Phase 9)
+step "10d. Passkeys: Chromium virtual authenticator against the live public API"
+# The spec serves its own page on :3100 (the customer app's origin, so rpId and CORS match), reads the one-time
+# codes the development server logs, and needs about 70 s (the resend cooldown between its two codes).
+PK_RAN=0
+if ss -ltn 2>/dev/null | grep -q ':3100 '; then
+  warn "port 3100 is in use (a dev client?): stop it and re-run to get the passkey browser check"
+else
+  PK_RAN=1
+  LIVE_API_URL="http://localhost:${PORT:-4000}" LIVE_SMS_LOG="$LOG_DIR/server.log" \
+    check "passkeys in a real browser (step-up refused, OTP step-up, register, passkey sign-in, passkey step-up, remove; about 70 s)" \
+    bash -c "cd client && npx playwright test -c playwright.live.config.ts"
+fi
+if [ $PK_RAN -eq 1 ]; then
+pk_rows="$(ownersql "select count(*) from passkeys where revoked_at is not null")"
+[ "${pk_rows:-0}" -ge 1 ] 2>/dev/null && ok "the removed passkey is kept with revoked_at set (not deleted)" || bad "no revoked passkey row after the browser run ($pk_rows)"
+for act in passkey.registered auth.login_passkey auth.step_up passkey.revoked; do
+  n="$(ownersql "select count(*) from audit_log where action = '$act'")"
+  [ "${n:-0}" -ge 1 ] 2>/dev/null && ok "audit_log has $act ($n)" || bad "audit_log has no $act entry"
+done
+fi
+ownersql "select string_agg(coalesce(before::text,'')||coalesce(after::text,'')||coalesce(target_id,''), ',') from audit_log where action like 'passkey.%' or action = 'auth.step_up'" | grep -qiE 'public_key|credential_id|attestation|signature' && bad "key material or a signature is in audit_log" || ok "no key material in the passkey audit rows"
+# Challenge and step-up keys must always expire (a key without a TTL would live forever)
+nottl=0; for k in $(rcli --scan --pattern 'pk:*') $(rcli --scan --pattern 'stepup:*'); do [ "$(rcli ttl "$k" | tr -d '\r')" -gt 0 ] 2>/dev/null || nottl=$((nottl+1)); done
+[ "$nottl" -eq 0 ] && ok "every passkey challenge and step-up key in Redis has a TTL" || bad "$nottl passkey/step-up key(s) in Redis have no TTL"
+if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -qE 'attestationObject|clientDataJSON|"signature"'; then bad "a raw WebAuthn response is stored in Redis"; else ok "no raw WebAuthn response in Redis"; fi
+grep -aiE 'attestationObject|clientDataJSON|authenticatorData' "$LOG_DIR/server.log" | head -1 | grep -q . && bad "a WebAuthn payload appears in server.log" || ok "no WebAuthn payload in server.log"
 
 kill "$SRV" 2>/dev/null
 for _ in $(seq 1 30); do kill -0 "$SRV" 2>/dev/null || break; sleep 0.5; done

@@ -1,9 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import * as Ic from "@/components/Icons";
 import { Button, Field, TextButton, TextInput } from "@/components/ui";
 import { useWallet } from "@/lib/store";
-import { passkeyError, signInPasskey } from "./passkey";
 
 function CodeStep({
   phone,
@@ -46,7 +44,7 @@ function CodeStep({
 }
 
 export function LoginForm() {
-  const { signIn, state } = useWallet();
+  const { signIn } = useWallet();
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState("");
   const [linked, setLinked] = useState(false);
@@ -84,24 +82,6 @@ export function LoginForm() {
           <Button type="submit" className="w-full">
             ادامه
           </Button>
-          {state.passkeyId && (
-            <Button
-              variant="ghost"
-              className="mt-3 w-full"
-              onClick={async () => {
-                setErr("");
-                try {
-                  await signInPasskey(state.passkeyId!);
-                  signIn(false);
-                } catch (e) {
-                  setErr(passkeyError(e));
-                }
-              }}
-            >
-              <Ic.Finger />
-              ورود با اثرانگشت
-            </Button>
-          )}
           <TextButton
             className="mt-4 w-full hover:text-lapis"
             onClick={() => {

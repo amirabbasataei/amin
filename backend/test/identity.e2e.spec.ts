@@ -43,13 +43,27 @@ describe("identity routes (no database needed)", () => {
       "POST /auth/logout",
       "POST /auth/otp/request",
       "POST /auth/otp/verify",
+      "POST /auth/passkey/login/options",
+      "POST /auth/passkey/login/verify",
       "GET /csrf",
       "GET /health",
     ]);
     const closed = listRoutes(t.app)
       .filter((r) => !r.publicReason)
       .map((r) => `${r.method} ${r.path}`);
-    expect(closed).toEqual(["GET /me", "GET /me/sessions", "DELETE /me/sessions/{id}"]);
+    expect(closed).toEqual([
+      "POST /auth/step-up/otp",
+      "POST /auth/step-up/otp/request",
+      "POST /auth/step-up/passkey",
+      "POST /auth/step-up/passkey/options",
+      "GET /me",
+      "GET /me/passkeys",
+      "POST /me/passkeys",
+      "DELETE /me/passkeys/{id}",
+      "POST /me/passkeys/options",
+      "GET /me/sessions",
+      "DELETE /me/sessions/{id}",
+    ]);
   });
 
   it("answers 401 to a protected route without a session, and with a made-up one", async () => {

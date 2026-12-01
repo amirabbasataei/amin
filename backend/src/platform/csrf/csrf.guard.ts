@@ -1,4 +1,4 @@
-import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
+import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { FastifyRequest } from "fastify";
 import { SAFE_METHODS, SKIP_CSRF_META } from "../http/decorators";
@@ -8,8 +8,8 @@ import { CsrfService } from "./csrf.service";
 @Injectable()
 export class CsrfGuard implements CanActivate {
   constructor(
-    private readonly reflector: Reflector,
-    private readonly csrf: CsrfService,
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(CsrfService) private readonly csrf: CsrfService,
   ) {}
 
   canActivate(context: ExecutionContext): boolean {

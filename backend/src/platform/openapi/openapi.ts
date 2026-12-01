@@ -1,7 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import { z, type ZodType } from "zod";
 import { PROBLEM_CODES, type ProblemCode } from "../errors/codes";
-import { CSRF_HEADER, IDEMPOTENCY_HEADER, SAFE_METHODS } from "../http/decorators";
+import { CSRF_HEADER, IDEMPOTENCY_HEADER, SAFE_METHODS, STEP_UP_META } from "../http/decorators";
 import { listRoutes, type RouteInfo } from "./routes";
 
 export type Json = Record<string, unknown>;
@@ -99,6 +99,13 @@ function operation(route: RouteInfo, options: OpenApiOptions): Json {
   };
   if (parameters.length > 0) op.parameters = parameters;
   if (needsSession) op.security = [{ sessionCookie: [] }];
+  const stepUp = route.meta(STEP_UP_META);
+  if (typeof stepUp === "string") {
+    op["x-step-up"] = stepUp;
+    responses["401"] = problemRef(
+      "No valid session (`UNAUTHENTICATED`), or a fresh OTP/passkey check is missing (`STEP_UP_REQUIRED`, `params.purpose` and `params.methods`)",
+    );
+  }
   if (meta?.body) {
     op.requestBody = {
       required: true,

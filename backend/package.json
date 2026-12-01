@@ -19,6 +19,7 @@
     "staff:totp-code": "tsx scripts/totp-code.ts",
     "lint": "eslint .",
     "spike:bullmq": "tsx scripts/spike-bullmq.ts",
+    "live-server": "tsx test/live-server.ts",
     "contracts": "tsx scripts/contracts.ts"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "@node-rs/argon2": "2.2.2",
     "@otplib/core": "13.6.0",
     "@otplib/totp": "13.6.0",
+    "@simplewebauthn/server": "14.1.0",
     "bullmq": "6.7.10",
     "ioredis": "6.1.0",
     "pg": "8.23.1",

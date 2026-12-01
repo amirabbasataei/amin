@@ -22,6 +22,8 @@ export const PROBLEM_CODES = {
   OTP_LOCKED: { status: 429, title: "Too many attempts; try later" },
   ACCOUNT_SUSPENDED: { status: 403, title: "Account is suspended or closed" },
   SMS_UNAVAILABLE: { status: 503, title: "The one-time code could not be sent" },
+  PASSKEY_INVALID: { status: 400, title: "The passkey could not be verified" },
+  PASSKEY_LIMIT: { status: 409, title: "The maximum number of passkeys is registered" },
   APPROVAL_SELF_FORBIDDEN: { status: 403, title: "A request cannot be approved by its maker" },
   // Staff (admin listener)
   INVALID_CREDENTIALS: { status: 401, title: "Wrong login or password" },

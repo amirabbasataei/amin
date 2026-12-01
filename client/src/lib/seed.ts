@@ -348,7 +348,7 @@ export const PLANS = [
 
 export function seedState(): WalletState {
   return {
-    version: 11,
+    version: 12,
     signedIn: false,
     userName: "سارا احمدی",
     userId: "KF-40718",
@@ -808,6 +808,5 @@ export function seedState(): WalletState {
       },
     ],
     gifts: [],
-    passkeyId: null,
   };
 }

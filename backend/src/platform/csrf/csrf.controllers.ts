@@ -1,4 +1,4 @@
-import { Controller, Get, Req, Res } from "@nestjs/common";
+import { Controller, Get, Inject, Req, Res } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { Endpoint, Public } from "../http/decorators";
@@ -10,7 +10,7 @@ export const csrfResponse = z.object({ csrfToken: z.string() });
 @Controller("csrf")
 @Public("Needed before sign-in, and again after sign-in or sign-out changes the session")
 export class PublicCsrfController {
-  constructor(private readonly csrf: CsrfService) {}
+  constructor(@Inject(CsrfService) private readonly csrf: CsrfService) {}
 
   @Get()
   @Endpoint({
@@ -27,7 +27,7 @@ export class PublicCsrfController {
 @Controller("admin/csrf")
 @Public("Needed before sign-in, and again after sign-in or sign-out changes the session")
 export class AdminCsrfController {
-  constructor(private readonly csrf: CsrfService) {}
+  constructor(@Inject(CsrfService) private readonly csrf: CsrfService) {}
 
   @Get()
   @Endpoint({

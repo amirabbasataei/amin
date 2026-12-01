@@ -278,6 +278,22 @@ describe("listeners (no database needed)", () => {
     expect(res.headers["access-control-allow-credentials"]).toBe("true");
   });
 
+  it("lets a browser preflight DELETE and PUT (the CORS default is GET, HEAD and POST only)", async () => {
+    for (const [t, origin] of [
+      [pub, ALLOWED_ORIGIN],
+      [admin, ADMIN_ORIGIN],
+    ] as const) {
+      const res = await t.inject({
+        method: "OPTIONS",
+        url: "/me/passkeys/x",
+        headers: { origin, "access-control-request-method": "DELETE" },
+      });
+      expect(res.headers["access-control-allow-origin"]).toBe(origin);
+      expect(String(res.headers["access-control-allow-methods"])).toMatch(/DELETE/);
+      expect(String(res.headers["access-control-allow-methods"])).toMatch(/PUT/);
+    }
+  });
+
   it("documents and protects every route (mutation/idempotency/CSRF rules)", () => {
     expect(routeViolations(listRoutes(pub.app))).toEqual([]);
     expect(routeViolations(listRoutes(admin.app))).toEqual([]);

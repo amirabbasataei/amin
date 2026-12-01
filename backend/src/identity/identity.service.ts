@@ -90,17 +90,30 @@ export class IdentityService {
     return res.rows[0] ?? null;
   }
 
-  /** Writes an `auth.*` audit entry for a user (login, logout, session revoked). */
+  async ownerIdOf(userId: string): Promise<string> {
+    const res = await this.db.query<{ id: string }>(
+      "SELECT id FROM owners WHERE kind = 'user' AND ref_id = $1",
+      [userId],
+    );
+    const id = res.rows[0]?.id;
+    if (!id) throw new Error("user has no owner row");
+    return id;
+  }
+
+  /** Writes an `auth.*` audit entry for a user (login, logout, session revoked, step-up). */
   async auditAuth(
-    action: "auth.login" | "auth.logout" | "auth.session_revoked",
+    action:
+      "auth.login" | "auth.login_passkey" | "auth.logout" | "auth.session_revoked" | "auth.step_up",
     userId: string,
     origin: Origin,
     target?: { kind: string; id: string },
+    after?: Record<string, unknown>,
   ): Promise<void> {
     await this.audit.record({
       actor: { kind: "user", id: userId },
       action,
       target: target ?? { kind: "user", id: userId },
+      ...(after ? { after } : {}),
       ip: origin.ip,
       userAgent: origin.userAgent,
       requestId: origin.requestId,

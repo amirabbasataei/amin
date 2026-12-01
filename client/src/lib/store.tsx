@@ -283,7 +283,6 @@ export interface WalletApi {
     },
   ) => Result;
   redeemGift: (code: string) => Result;
-  setPasskey: (id: string | null) => void;
   addDispute: (subject: string) => void;
 }
 
@@ -835,7 +834,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           },
         }));
       },
-      setPasskey: (passkeyId) => commit({ ...ref.current, passkeyId }),
       createPocket: (name, goal, color = "firoozeh", icon = "gift", lockedUntil) =>
         commit({
           ...ref.current,

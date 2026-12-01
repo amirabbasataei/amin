@@ -36,7 +36,7 @@ export function httpRequestHash(method: string, url: string, body: unknown): str
 export class IdempotencyService {
   constructor(
     @Inject(PG_POOL) private readonly pool: Pool,
-    private readonly clock: Clock,
+    @Inject(Clock) private readonly clock: Clock,
   ) {}
 
   async begin(scope: string, key: string, requestHash: string): Promise<IdempotencyBegin> {

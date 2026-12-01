@@ -48,6 +48,9 @@ export const PUBLIC_META = "amin:public";
  */
 export const Public = (reason: string) => SetMetadata(PUBLIC_META, reason);
 
+/** Set by `@RequireStepUp(purpose)` (identity): the route needs a fresh OTP or passkey check. */
+export const STEP_UP_META = "amin:step-up";
+
 export const IDEMPOTENCY_HEADER = "idempotency-key";
 export const REQUEST_ID_HEADER = "x-request-id";
 export const CSRF_HEADER = "x-csrf-token";

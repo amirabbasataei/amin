@@ -1,53 +1,104 @@
+import {
+  browserSupportsWebAuthn,
+  startAuthentication,
+  startRegistration,
+  type AuthenticationResponseJSON,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+  type RegistrationResponseJSON,
+} from "@simplewebauthn/browser";
+
 /**
- * Passkey با WebAuthn مرورگر.
- * در این نسخه‌ی بدون بک‌اند، فقط تأیید اثرانگشت یا چهره روی همین دستگاه انجام می‌شود.
- * در نسخه‌ی واقعی چالش را سرور می‌سازد و امضا را سرور بررسی می‌کند.
+ * Passkeys (audit A7, A8). The browser only runs the ceremony: the server makes the challenge, the server
+ * checks the signature and the origin, and the server stores the public key. Nothing here decides whether
+ * a passkey is valid and nothing about a passkey is kept in the browser.
+ *
+ * The functions take a `PasskeyApi` so this file never touches the network itself; the API client of
+ * Phase 12 implements it over `POST /auth/passkey/login/*`, `/me/passkeys*` and `/auth/step-up/passkey*`.
  */
-const challenge = () => crypto.getRandomValues(new Uint8Array(32));
-const toB64 = (b: ArrayBuffer) =>
-  btoa(String.fromCharCode(...new Uint8Array(b)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-const fromB64 = (s: string) =>
-  Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
-export async function createPasskey(userId: string, name: string): Promise<string> {
-  if (!window.PublicKeyCredential) throw new Error("unsupported");
-  const cred = (await navigator.credentials.create({
-    publicKey: {
-      challenge: challenge(),
-      rp: { name: "امین" },
-      user: { id: new TextEncoder().encode(userId), name: userId, displayName: name },
-      pubKeyCredParams: [
-        { alg: -7, type: "public-key" },
-        { alg: -257, type: "public-key" },
-      ],
-      authenticatorSelection: { userVerification: "required", residentKey: "preferred" },
-      timeout: 60000,
-    },
-  })) as PublicKeyCredential | null;
-  if (!cred) throw new Error("cancelled");
-  return toB64(cred.rawId);
+/** Server-made options plus the id to send back with the browser's answer (single use, 5 minutes). */
+export interface Challenge<O> {
+  challengeId: string;
+  options: O;
 }
 
-export async function signInPasskey(id: string): Promise<void> {
-  if (!window.PublicKeyCredential) throw new Error("unsupported");
-  const res = await navigator.credentials.get({
-    publicKey: {
-      challenge: challenge(),
-      allowCredentials: [{ id: fromB64(id), type: "public-key" }],
-      userVerification: "required",
-      timeout: 60000,
-    },
-  });
-  if (!res) throw new Error("cancelled");
+export type StepUpPurpose = "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+
+export interface PasskeyApi {
+  /** Needs a fresh step-up for `passkey`. */
+  registrationOptions(): Promise<Challenge<PublicKeyCredentialCreationOptionsJSON>>;
+  register(body: {
+    challengeId: string;
+    credential: RegistrationResponseJSON;
+    name?: string;
+  }): Promise<void>;
+  /** Public: the passkey is the first factor. The server starts the session. */
+  loginOptions(): Promise<Challenge<PublicKeyCredentialRequestOptionsJSON>>;
+  login(body: { challengeId: string; credential: AuthenticationResponseJSON }): Promise<void>;
+  stepUpOptions(purpose: StepUpPurpose): Promise<Challenge<PublicKeyCredentialRequestOptionsJSON>>;
+  stepUp(body: {
+    purpose: StepUpPurpose;
+    challengeId: string;
+    credential: AuthenticationResponseJSON;
+  }): Promise<void>;
 }
 
-export function passkeyError(e: unknown): string {
-  const n = e instanceof Error ? e.name + e.message : "";
-  if (n.includes("unsupported")) return "این مرورگر یا دستگاه از اثرانگشت پشتیبانی نمی‌کند.";
-  if (n.includes("NotAllowed") || n.includes("cancelled"))
-    return "تأیید انجام نشد. دوباره امتحان کنید.";
-  return "اثرانگشت در دسترس نیست. با شماره‌ی موبایل وارد شوید.";
+/** Why a ceremony did not finish, in terms the screen can act on. API errors pass through untouched. */
+export class PasskeyCeremonyError extends Error {
+  constructor(
+    readonly kind: "unsupported" | "cancelled" | "already_registered" | "failed",
+    options?: { cause?: unknown },
+  ) {
+    super(`passkey ceremony: ${kind}`, options);
+    this.name = "PasskeyCeremonyError";
+  }
+}
+
+export const passkeysSupported = (): boolean => browserSupportsWebAuthn();
+
+/** Runs one browser ceremony and sorts its failures into `PasskeyCeremonyError` kinds. */
+async function ceremony<T>(run: () => Promise<T>): Promise<T> {
+  if (!browserSupportsWebAuthn()) throw new PasskeyCeremonyError("unsupported");
+  try {
+    return await run();
+  } catch (error) {
+    const e = error as { name?: string; code?: string; cause?: { name?: string } };
+    if (e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") {
+      throw new PasskeyCeremonyError("already_registered", { cause: error });
+    }
+    // Dismissing the system prompt, timing out and "no passkey here" all surface as NotAllowedError.
+    if (
+      e.name === "NotAllowedError" ||
+      e.cause?.name === "NotAllowedError" ||
+      e.name === "AbortError"
+    ) {
+      throw new PasskeyCeremonyError("cancelled", { cause: error });
+    }
+    throw new PasskeyCeremonyError("failed", { cause: error });
+  }
+}
+
+/** Adds a passkey to the signed-in account. The caller has passed a step-up for `passkey`. */
+export async function registerPasskey(api: PasskeyApi, name?: string): Promise<void> {
+  const { challengeId, options } = await api.registrationOptions();
+  const credential = await ceremony(() => startRegistration({ optionsJSON: options }));
+  await api.register({ challengeId, credential, ...(name ? { name } : {}) });
+}
+
+/** Signs in with a passkey; the server verifies the signature and starts the session. */
+export async function signInWithPasskey(api: PasskeyApi): Promise<void> {
+  const { challengeId, options } = await api.loginOptions();
+  const credential = await ceremony(() => startAuthentication({ optionsJSON: options }));
+  await api.login({ challengeId, credential });
+}
+
+/** Proves it is the account's owner again, with a passkey, for one purpose. */
+export async function stepUpWithPasskey(
+  api: Pick<PasskeyApi, "stepUpOptions" | "stepUp">,
+  purpose: StepUpPurpose,
+): Promise<void> {
+  const { challengeId, options } = await api.stepUpOptions(purpose);
+  const credential = await ceremony(() => startAuthentication({ optionsJSON: options }));
+  await api.stepUp({ purpose, challengeId, credential });
 }

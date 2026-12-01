@@ -95,6 +95,9 @@ export async function configureApp(
   app.enableCors({
     origin: config.allowedOrigin,
     credentials: true,
+    // The default is GET, HEAD and POST only, which would make every browser DELETE or PUT fail its preflight
+    // (`DELETE /me/sessions/{id}`, `DELETE /me/passkeys/{id}`, `PUT /admin/staff/{id}/role`).
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
     exposedHeaders: ["x-request-id", "idempotent-replayed", "retry-after"],
   });
   app.enableShutdownHooks();

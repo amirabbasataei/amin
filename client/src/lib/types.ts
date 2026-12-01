@@ -176,5 +176,4 @@ export interface WalletState {
   split: { on: boolean; parts: { pocketId: string; pct: number }[] };
   schedules: Schedule[];
   gifts: Gift[];
-  passkeyId: string | null;
 }

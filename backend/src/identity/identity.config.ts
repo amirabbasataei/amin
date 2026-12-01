@@ -20,6 +20,33 @@ export const OTP = {
   ipVerifies: { max: 30, windowMs: 10 * MINUTE },
 } as const;
 
+/** Purposes a step-up can be granted for. A grant for one purpose never satisfies another. */
+export const STEP_UP_PURPOSES = [
+  "withdraw",
+  "bank_account",
+  "passkey",
+  "gift",
+  "org_withdraw",
+] as const;
+export type StepUpPurpose = (typeof STEP_UP_PURPOSES)[number];
+
+/** Passkeys and step-up (DEVELOPMENT_PLAN.md Phase 9). */
+export const PASSKEY = {
+  /** How long a registration or sign-in challenge is valid (single use). */
+  challengeTtlMs: 5 * MINUTE,
+  /** Registered passkeys per customer. */
+  maxPerUser: 10,
+  /** Sign-in challenges and verifications per client address per window. */
+  ipLoginAttempts: { max: 30, windowMs: 10 * MINUTE },
+  /** Wrong step-up passkey assertions per session before the session's step-up is refused for a while. */
+  stepUpFailures: { max: 5, windowMs: 15 * MINUTE },
+} as const;
+
+export const STEP_UP = {
+  /** After a fresh OTP or passkey check, a purpose stays unlocked for this long (not renewed by use). */
+  windowMs: 5 * MINUTE,
+} as const;
+
 export const SESSION = {
   /** A session nobody uses for this long ends. */
   idleMs: 7 * DAY,

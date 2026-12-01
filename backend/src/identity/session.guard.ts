@@ -2,7 +2,9 @@ import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@ne
 import { Reflector } from "@nestjs/core";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { DomainError } from "../platform/errors/domain-error";
-import { PUBLIC_META } from "../platform/http/decorators";
+import { PUBLIC_META, STEP_UP_META } from "../platform/http/decorators";
+import type { StepUpPurpose } from "./identity.config";
+import { StepUpService } from "./step-up";
 import type { RequestPrincipal } from "../platform/idempotency/idempotency.interceptor";
 import { PLATFORM_CONFIG, type PlatformConfig } from "../platform/platform.config";
 import { SessionService } from "./session.service";
@@ -18,6 +20,7 @@ export class SessionGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(StepUpService) private readonly stepUp: StepUpService,
     @Inject(PLATFORM_CONFIG) private readonly config: PlatformConfig,
   ) {}
 
@@ -46,6 +49,12 @@ export class SessionGuard implements CanActivate {
     const { record } = session;
     request.auth = { userId: record.userId, ownerId: record.ownerId, sessionId: record.id };
     (request as FastifyRequest & RequestPrincipal).ownerId = record.ownerId;
+
+    const purpose = this.reflector.getAllAndOverride<StepUpPurpose | undefined>(STEP_UP_META, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (purpose) await this.stepUp.require(request.auth, purpose);
     return true;
   }
 }

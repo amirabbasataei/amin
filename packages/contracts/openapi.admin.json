@@ -2076,6 +2076,8 @@
               "OTP_LOCKED",
               "ACCOUNT_SUSPENDED",
               "SMS_UNAVAILABLE",
+              "PASSKEY_INVALID",
+              "PASSKEY_LIMIT",
               "APPROVAL_SELF_FORBIDDEN",
               "INVALID_CREDENTIALS",
               "TOTP_REQUIRED",

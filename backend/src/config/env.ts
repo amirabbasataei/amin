@@ -52,6 +52,15 @@ const schema = z.object({
   KAVENEGAR_API_KEY: z.string().min(1).optional(),
   /** The Verify/Lookup template that carries the OTP as `%token`. */
   KAVENEGAR_OTP_TEMPLATE: z.string().min(1).optional(),
+  /**
+   * WebAuthn relying party. `WEBAUTHN_RP_ID` is a registrable domain suffix of the customer app's host
+   * (default: that host, e.g. `localhost` or `app.example.ir`). Passkeys are bound to it for good:
+   * changing it makes every registered passkey unusable. `WEBAUTHN_ORIGIN` is the exact origin the
+   * browser reports (default: `CLIENT_ORIGIN`).
+   */
+  WEBAUTHN_RP_ID: z.string().min(1).optional(),
+  WEBAUTHN_RP_NAME: z.string().min(1).max(60).default("Kif"),
+  WEBAUTHN_ORIGIN: z.string().url().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -75,5 +84,28 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (env.NODE_ENV === "production" && env.SMS_PROVIDER === "fake") {
     throw new Error("Invalid environment: SMS_PROVIDER=fake is not allowed in production");
   }
+  const origin = new URL(env.WEBAUTHN_ORIGIN ?? env.CLIENT_ORIGIN);
+  const rpId = env.WEBAUTHN_RP_ID ?? origin.hostname;
+  if (origin.hostname !== rpId && !origin.hostname.endsWith(`.${rpId}`)) {
+    throw new Error(
+      "Invalid environment: WEBAUTHN_RP_ID must be the host of the origin or a parent domain of it",
+    );
+  }
+  // Browsers only run WebAuthn in a secure context: https, or plain http on localhost.
+  if (origin.protocol !== "https:" && origin.hostname !== "localhost") {
+    throw new Error(
+      "Invalid environment: the WebAuthn origin must be https (http only for localhost)",
+    );
+  }
   return env;
+}
+
+/** The relying party the passkey code uses, derived from the environment. */
+export function webauthnConfig(env: Env): { rpId: string; rpName: string; origin: string } {
+  const origin = new URL(env.WEBAUTHN_ORIGIN ?? env.CLIENT_ORIGIN);
+  return {
+    rpId: env.WEBAUTHN_RP_ID ?? origin.hostname,
+    rpName: env.WEBAUTHN_RP_NAME,
+    origin: origin.origin,
+  };
 }

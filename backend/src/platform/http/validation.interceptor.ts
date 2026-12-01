@@ -1,6 +1,7 @@
 import {
   type CallHandler,
   type ExecutionContext,
+  Inject,
   Injectable,
   type NestInterceptor,
 } from "@nestjs/common";
@@ -27,7 +28,7 @@ export function toIssues(where: string, error: z.ZodError): ValidationIssue[] {
  */
 @Injectable()
 export class ValidationInterceptor implements NestInterceptor {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const meta = this.reflector.getAllAndOverride<EndpointMeta | undefined>(ENDPOINT_META, [

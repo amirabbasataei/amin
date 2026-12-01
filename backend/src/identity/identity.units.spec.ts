@@ -1,4 +1,4 @@
-import { loadEnv } from "../config/env";
+import { loadEnv, webauthnConfig } from "../config/env";
 import { platformConfig } from "../platform/platform.config";
 import { maskPhone, normalizeIranMobile, toAsciiDigits } from "./phone";
 import { ipHint } from "./session.service";
@@ -83,6 +83,34 @@ describe("environment rules for the SMS provider", () => {
         KAVENEGAR_OTP_TEMPLATE: "otp",
       }).SMS_PROVIDER,
     ).toBe("kavenegar");
+  });
+});
+
+describe("environment rules for WebAuthn", () => {
+  it("derives the relying party from the client origin", () => {
+    expect(webauthnConfig(loadEnv(baseEnv))).toEqual({
+      rpId: "localhost",
+      rpName: "Kif",
+      origin: "http://localhost:3100",
+    });
+    expect(
+      webauthnConfig(loadEnv({ ...baseEnv, CLIENT_ORIGIN: "https://app.example.ir" })).rpId,
+    ).toBe("app.example.ir");
+  });
+
+  it("accepts a parent domain as the relying party id, and nothing else", () => {
+    const https = { ...baseEnv, CLIENT_ORIGIN: "https://app.example.ir" };
+    expect(loadEnv({ ...https, WEBAUTHN_RP_ID: "example.ir" }).WEBAUTHN_RP_ID).toBe("example.ir");
+    expect(() => loadEnv({ ...https, WEBAUTHN_RP_ID: "other.ir" })).toThrow(/WEBAUTHN_RP_ID/);
+    // "notexample.ir" ends with "example.ir" but is not a parent domain.
+    expect(() => loadEnv({ ...https, WEBAUTHN_RP_ID: "ample.ir" })).toThrow(/WEBAUTHN_RP_ID/);
+  });
+
+  it("needs https unless the origin is localhost", () => {
+    expect(() => loadEnv({ ...baseEnv, CLIENT_ORIGIN: "http://app.example.ir" })).toThrow(/https/);
+    expect(() => loadEnv({ ...baseEnv, WEBAUTHN_ORIGIN: "http://192.168.1.4:3100" })).toThrow(
+      /https/,
+    );
   });
 });
 
