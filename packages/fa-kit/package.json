@@ -2,18 +2,22 @@
   "name": "@amin/fa-kit",
   "version": "0.0.0",
   "private": true,
-  "description": "Persian display formatting (digits, rial, Jalali dates) shared by client and admin",
+  "description": "Persian display formatting (digits, rial, Jalali dates, masks) and theme tokens shared by client and admin",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./theme.css": "./theme.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "build": "tsc --noEmit"
   },
-  "devDependencies": {},
+  "devDependencies": {
+    "vitest": "5.1.2"
+  },
   "engines": {
     "node": ">=24"
   }

@@ -9,4 +9,8 @@
 /client/src/proxy.ts @amirabbasataei
 /client/src/lib/api/ @amirabbasataei
 /client/src/features/auth/ @amirabbasataei
+/admin/next.config.ts @amirabbasataei
+/admin/src/proxy.ts @amirabbasataei
+/admin/src/lib/api/ @amirabbasataei
+/admin/src/features/auth/ @amirabbasataei
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-7.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-8.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -224,9 +224,11 @@ check "amin_app can SELECT staff_users" appsql "select count(*) from staff_users
 # ---------------------------------------------------------------- 7. root gate
 step "7. Root gate: typecheck, lint, test, build"
 # A stale client/.next (from an earlier `next dev`) makes tsc fail on old generated route types.
-rm -rf client/.next
-# Same public variables CI uses; the client build refuses to run without them.
+rm -rf client/.next admin/.next
+# Same public variables CI uses; the client and admin builds refuse to run without them. The admin app is built
+# for the admin listener's default address, which is also what its browser tests (section 7b) fake.
 export NEXT_PUBLIC_API_URL="http://localhost:${PORT:-4000}" NEXT_PUBLIC_AMIAN_URL="https://amian.example" NEXT_PUBLIC_KARIMAN_URL="https://kariman.example"
+export NEXT_PUBLIC_ADMIN_API_URL="http://localhost:4001" NEXT_PUBLIC_ENVIRONMENT="staging"
 check "npm run typecheck" $NOENV npm run typecheck
 check "npm run lint" $NOENV npm run lint
 check "npm test (with REDIS_URL_TEST: Redis specs run)" $NOENV npm test
@@ -234,6 +236,16 @@ check "npm run build" $NOENV npm run build
 if grep -qiE 'skipped|todo' "$LOG_DIR/npm_test_with_REDIS_URL_TEST_Redis_specs_run_.log" 2>/dev/null; then
   warn "some tests were skipped; see .verify-logs/npm_test_with_REDIS_URL_TEST_Redis_specs_run_.log"
 fi
+
+# ---------------------------------------------------------------- 7b. admin app browser tests
+step "7b. Admin app: browser tests (Playwright, Chromium + Firefox, API faked with page.route)"
+if [ $INSTALL -eq 1 ]; then
+  check "playwright browsers + system libraries" bash -c "cd admin && npx playwright install --with-deps chromium firefox"
+else
+  check "playwright browsers" bash -c "cd admin && npx playwright install chromium firefox"
+fi
+# The built admin app (from the root gate) is served by the config's webServer on port 3200.
+check "admin browser tests (sign-in, enrolment, RBAC nav, RTL, axe with colour contrast)" $NOENV npm run test:e2e -w amin-admin
 
 # ---------------------------------------------------------------- 8. redis-specific
 step "8. Redis / BullMQ"
@@ -444,6 +456,48 @@ ownersql "select string_agg(coalesce(before::text,'')||coalesce(after::text,'')|
 if grep -qE "$V_PASS|$V_SUPPORT_PASS|$V_SUPPORT_NEW|$SECRET|$SSECRET|$RC1" "$LOG_DIR/server.log"; then bad "a staff password, secret or recovery code appears in server.log"; else ok "no staff secrets in server.log"; fi
 if rcli --scan | grep -q "$V_LOGIN"; then bad "raw staff login in a Redis key"; else ok "no raw staff login in Redis key names"; fi
 if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -qE "$SECRET|$CODE1|$CODE2|$RC1"; then bad "a TOTP secret, code or recovery code in Redis values"; else ok "no TOTP secret or code in Redis values"; fi
+
+# ---- 10c. The admin front-end (built Next output) against the live admin API (Phase 8)
+step "10c. Admin app (next start on 3200) against the live admin API"
+APPURL="http://localhost:3200"
+( cd admin && exec node ../node_modules/next/dist/bin/next start -p 3200 >"$LOG_DIR/admin-app.log" 2>&1 ) & echo $! >"$LOG_DIR/admin-app.pid"
+ADMAPP="$(cat "$LOG_DIR/admin-app.pid")"
+trap 'kill "$SRV" "$ADMAPP" 2>/dev/null' EXIT
+for _ in $(seq 1 30); do curl -fs "$APPURL/login" >/dev/null 2>&1 && break; sleep 1; done
+h1="$(curl -si "$APPURL/login")"; h2="$(curl -si "$APPURL/login")"
+echo "$h1" | head -1 | grep -q ' 200' && ok "admin app serves /login (200)" || bad "admin app did not answer /login (see .verify-logs/admin-app.log)"
+echo "$h1" | grep -q '<html lang="fa" dir="rtl"' && ok "admin page is lang=fa dir=rtl" || bad "admin page lacks lang=fa dir=rtl"
+csp="$(echo "$h1" | grep -i '^content-security-policy:' | tr -d '\r')"
+echo "$csp" | grep -q "script-src 'self' 'nonce-" && ok "admin CSP has a per-request script nonce" || bad "admin CSP has no script nonce: $csp"
+nonce1="$(echo "$csp" | grep -o "nonce-[A-Za-z0-9+/=]*" | head -1)"; nonce2="$(echo "$h2" | grep -i '^content-security-policy:' | grep -o "nonce-[A-Za-z0-9+/=]*" | head -1)"
+[ -n "$nonce1" ] && [ "$nonce1" != "$nonce2" ] && ok "the CSP nonce differs on every request" || bad "CSP nonce is not per request ($nonce1 / $nonce2)"
+echo "$csp" | grep -q "frame-ancestors 'none'" && ok "admin CSP: frame-ancestors 'none'" || bad "admin CSP lacks frame-ancestors 'none'"
+echo "$csp" | grep -q "connect-src 'self' http://localhost:4001;" && ok "admin CSP: connect-src is the admin API only" || bad "admin CSP connect-src unexpected: $csp"
+echo "$csp" | grep -oE "script-src[^;]*" | grep -q "unsafe-inline" && bad "admin CSP allows inline scripts" || ok "admin CSP does not allow inline scripts"
+for hv in 'strict-transport-security: max-age=' 'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy: no-referrer' 'cache-control: no-store' 'x-robots-tag: noindex'; do
+  echo "$h1" | grep -qi "^$hv" && ok "admin header $hv" || bad "admin response lacks header: $hv"
+done
+echo "$h1" | grep -qi '^x-powered-by' && bad "admin app sends X-Powered-By" || ok "no X-Powered-By on the admin app"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$APPURL/does-not-exist")" = 404 ] && ok "admin app: unknown page -> 404" || bad "admin app unknown page did not 404"
+# CORS between the admin origin and the live admin listener: one origin, with credentials, nothing else
+pre="$(curl -si -X OPTIONS "$ADM/admin/staff" -H "Origin: $AORIGIN" -H 'Access-Control-Request-Method: PUT' -H 'Access-Control-Request-Headers: x-csrf-token,idempotency-key,content-type')"
+echo "$pre" | grep -qi "^access-control-allow-origin: $AORIGIN" && ok "CORS: the admin origin is allowed" || bad "CORS preflight did not allow $AORIGIN: $(echo "$pre" | head -8 | tr '\r\n' '|')"
+echo "$pre" | grep -qi '^access-control-allow-credentials: true' && ok "CORS: credentials allowed (cookie session)" || bad "CORS preflight lacks allow-credentials"
+echo "$pre" | grep -qi '^access-control-allow-headers:.*x-csrf-token' && echo "$pre" | grep -qi '^access-control-allow-headers:.*idempotency-key' && ok "CORS: x-csrf-token and idempotency-key headers allowed" || bad "CORS preflight does not allow the CSRF/idempotency headers"
+evil="$(curl -si -X OPTIONS "$ADM/admin/staff" -H 'Origin: http://evil.example' -H 'Access-Control-Request-Method: PUT')"
+echo "$evil" | grep -qi '^access-control-allow-origin: http://evil.example' && bad "CORS allowed a foreign origin" || ok "CORS: a foreign origin gets no allow-origin"
+# A real browser against the real API: enrol, create a support user, limited nav (admin/e2e-live/live.spec.ts)
+V2_LOGIN="verify-live-$V_SUFFIX@example.org"; V2_PASS="$(openssl rand -hex 12)-Dd3"
+STAFF_BOOTSTRAP_PASSWORD="$V2_PASS" check "staff:create-superadmin (account for the browser run)" \
+  npm run staff:create-superadmin -w amin-backend -- --login "$V2_LOGIN" --name "Verify Live" --password-from-env
+LIVE_ADMIN_LOGIN="$V2_LOGIN" LIVE_ADMIN_PASSWORD="$V2_PASS" LIVE_ADMIN_URL="$APPURL" LIVE_ADMIN_API_URL="http://localhost:4001" \
+  check "admin app in a real browser against the live API (enrol, create user, limited nav; about 1.5 min)" \
+  bash -c "cd admin && npx playwright test -c playwright.live.config.ts"
+if grep -q "$V2_PASS" "$LOG_DIR/server.log" "$LOG_DIR/admin-app.log" 2>/dev/null; then bad "the live account's password appears in a server log"; else ok "no live-run password in the API or admin-app logs"; fi
+[ -s "$LOG_DIR/admin-app.log" ] && grep -aiE 'error|unhandled' "$LOG_DIR/admin-app.log" | head -3 | grep -q . && warn "admin-app.log has error lines: see .verify-logs/admin-app.log"
+kill "$ADMAPP" 2>/dev/null
+trap 'kill "$SRV" 2>/dev/null' EXIT
+
 kill "$SRV" 2>/dev/null
 for _ in $(seq 1 30); do kill -0 "$SRV" 2>/dev/null || break; sleep 0.5; done
 for _ in $(seq 1 30); do curl -s -o /dev/null "$PUB/health" || break; sleep 0.5; done

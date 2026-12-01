@@ -1,0 +1,56 @@
+@import "tailwindcss";
+/* Shared colour and font tokens (packages/fa-kit/theme.css). Admin-only tokens go below. */
+@import "@amin/fa-kit/theme.css";
+
+@theme {
+  /* پنل مدیریت متراکم‌تر از اپ مشتری است */
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.5rem;
+
+  /* بنر محیط */
+  --color-env-dev: #e7f1fb;
+  --color-env-dev-ink: #0b3a66;
+  --color-env-staging: #ffe9b0;
+  --color-env-staging-ink: #5c3c00;
+  --color-env-production: #b3261e;
+  --color-env-production-ink: #ffffff;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+
+/* خارجه‌ی فوکوس همیشه دیده می‌شود (WCAG 2.2) */
+:focus-visible {
+  outline: 2px solid var(--color-lapis);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.toast-in {
+  animation: toast-in 180ms ease-out backwards;
+}

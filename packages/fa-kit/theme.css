@@ -1,0 +1,28 @@
+/*
+ * Shared theme tokens (Tailwind v4 `@theme`) for the Amin/Kif front-ends.
+ * Import it from an app's globals.css:  @import "tailwindcss"; @import "@amin/fa-kit/theme.css";
+ * The admin app uses it from Phase 8; the customer app still has its own copy in globals.css and
+ * moves here in Phase 29. Apps add their own tokens (density, product colours) next to the import.
+ */
+@theme {
+  --font-sans: "Estedad Variable", system-ui, sans-serif;
+
+  /* آبی ایرانی و فیروزه‌ای */
+  --color-lapis: #1c39bb;
+  --color-lapis-deep: #10247f;
+  --color-lapis-soft: #e8ecfb;
+  --color-firoozeh: #17a8b5;
+  --color-ink: #0e1a4f;
+  --color-paper: #ffffff;
+  --color-sheet: #f4f6fd;
+  --color-muted: #4f5983;
+  --color-line: #d9deef;
+
+  /* وضعیت‌ها: هر رنگ با زمینه‌ی ملایم خودش، با کنتراست AA روی هم */
+  --color-good: #0d7a55;
+  --color-good-soft: #e0f4ec;
+  --color-bad: #b3261e;
+  --color-bad-soft: #fcebe9;
+  --color-warn: #7a5200;
+  --color-warn-soft: #fbf3df;
+}

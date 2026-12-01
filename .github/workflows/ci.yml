@@ -24,6 +24,9 @@ env:
   NEXT_PUBLIC_API_URL: http://localhost:4000
   NEXT_PUBLIC_AMIAN_URL: https://amian.example
   NEXT_PUBLIC_KARIMAN_URL: https://kariman.example
+  # Public admin variables (admin/src/lib/env.ts). The browser tests fake the API at this origin.
+  NEXT_PUBLIC_ADMIN_API_URL: http://localhost:4001
+  NEXT_PUBLIC_ENVIRONMENT: staging
 
 jobs:
   verify:
@@ -67,6 +70,30 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  admin-e2e:
+    # Browser smoke tests of the admin app (Chromium + Firefox, API faked with page.route) and axe with colour contrast.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox
+        working-directory: admin
+      - run: npm run build -w amin-admin
+      - run: npm run test:e2e -w amin-admin
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: admin-playwright-report
+          path: |
+            admin/playwright-report
+            admin/test-results
+          retention-days: 7
+
   security:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -95,4 +122,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: npx --yes jscpd@4 --min-tokens 70 --reporters console --ignore "**/node_modules/**,**/.next/**,**/dist/**,**/*.sql" client/src backend/src
+      - run: npx --yes jscpd@4 --min-tokens 70 --reporters console --ignore "**/node_modules/**,**/.next/**,**/dist/**,**/*.sql" client/src admin/src backend/src packages/fa-kit/src
