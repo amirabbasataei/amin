@@ -14,6 +14,7 @@ import {
   requestHash,
   type PostInput,
 } from "./ledger.rules";
+import { generateTxRef } from "./tx-ref";
 
 export interface PostResult {
   transactionId: string;
@@ -78,30 +79,34 @@ export class LedgerService {
   async postWithin(tx: Queryable, input: PostInput): Promise<PostResult> {
     assertWellFormed(input.entries);
     const hash = requestHash(input);
-    const savepoint = `ledger_${randomUUID().replaceAll("-", "")}`;
-    await tx.query(`SAVEPOINT ${savepoint}`);
-    try {
-      const result = await this.apply(tx, input, hash);
-      await tx.query(`RELEASE SAVEPOINT ${savepoint}`);
-      return result;
-    } catch (err) {
-      await tx.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
-      await tx.query(`RELEASE SAVEPOINT ${savepoint}`);
-      if (isPgError(err, "23514", "accounts_non_negative")) {
-        throw new InsufficientFundsError("Insufficient funds");
+    for (let attempt = 1; ; attempt++) {
+      const savepoint = `ledger_${randomUUID().replaceAll("-", "")}`;
+      await tx.query(`SAVEPOINT ${savepoint}`);
+      try {
+        const result = await this.apply(tx, input, hash);
+        await tx.query(`RELEASE SAVEPOINT ${savepoint}`);
+        return result;
+      } catch (err) {
+        await tx.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        await tx.query(`RELEASE SAVEPOINT ${savepoint}`);
+        if (isPgError(err, "23514", "accounts_non_negative")) {
+          throw new InsufficientFundsError("Insufficient funds");
+        }
+        if (isPgError(err, "23505", "ledger_transactions_reverses_id_key")) {
+          throw new AlreadyReversedError("Transaction was already reversed");
+        }
+        // A reference collision (about 2^-50 per pair) is not the caller's problem: draw another.
+        if (isPgError(err, "23505", "ledger_transactions_ref_key") && attempt < 3) continue;
+        throw err;
       }
-      if (isPgError(err, "23505", "ledger_transactions_reverses_id_key")) {
-        throw new AlreadyReversedError("Transaction was already reversed");
-      }
-      throw err;
     }
   }
 
   private async apply(tx: Queryable, input: PostInput, hash: string): Promise<PostResult> {
     // Concurrent requests with the same key block here until the first one commits or rolls back.
     const inserted = await tx.query<{ id: string }>(
-      `INSERT INTO ledger_transactions (idempotency_key, request_hash, type, meta, reverses_id)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO ledger_transactions (idempotency_key, request_hash, type, meta, reverses_id, ref)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING id`,
       [
@@ -110,6 +115,7 @@ export class LedgerService {
         input.type,
         JSON.stringify(input.meta ?? {}),
         input.reversesId ?? null,
+        generateTxRef(),
       ],
     );
 

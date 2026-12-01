@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-10.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-11.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -672,6 +672,66 @@ grep -aqE "$NID|$STRANGER_NID|$IBAN_OWN|$IBAN_OTHER" "$LOG_DIR/server.log" && ba
 if rcli --scan | while read -r k; do rcli get "$k" 2>/dev/null; done | grep -qE "$NID|$IBAN_OWN"; then bad "a national ID or IBAN is in Redis"; else ok "no national ID or IBAN in Redis"; fi
 nottl=0; for k in $(rcli --scan --pattern 'kyc:*') $(rcli --scan --pattern 'bank:*'); do [ "$(rcli ttl "$k" | tr -d '\r')" -gt 0 ] 2>/dev/null || nottl=$((nottl+1)); done
 [ "$nottl" -eq 0 ] && ok "every KYC and bank rate-limit key in Redis has a TTL" || bad "$nottl KYC/bank key(s) in Redis have no TTL"
+
+# ---- 10f. Wallet, pockets, transactions and the pocket lock over HTTP (Phase 11)
+step "10f. Wallet, pockets, transactions and the irreversible pocket lock"
+c="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/wallet")"
+[ "$c" = 401 ] && ok "GET /wallet without a session -> 401" || bad "/wallet without a session returned $c"
+for path in /assets /pockets /transactions; do
+  c="$(curl -s -o /dev/null -w '%{http_code}' "$PUB$path")"; [ "$c" = 401 ] && ok "GET $path without a session -> 401" || bad "$path without a session returned $c"
+done
+as="$(curl -s -b "$J2" "$PUB/assets")"
+echo "$as" | grep -q '"id":"rial"' && echo "$as" | grep -q '"decimals":3' && ok "GET /assets lists rial and gold (3 decimals)" || bad "assets: $(echo "$as" | cut -c1-200)"
+echo "$as" | grep -qi 'price' && bad "GET /assets carries a price" || ok "GET /assets carries no price"
+w="$(curl -s -D "$LOG_DIR/wallet.headers" -b "$J2" "$PUB/wallet")"
+echo "$w" | grep -q '"totalMinor":"0"' && echo "$w" | grep -q '"complete":true' && echo "$w" | grep -q '"holdings":\[\]' && ok "a new customer's wallet is empty and totalled by the server" || bad "wallet: $w"
+grep -qi '^cache-control:.*no-store' "$LOG_DIR/wallet.headers" && ok "the wallet is Cache-Control: no-store" || bad "the wallet response is cacheable"
+pk="$(curl -s -b "$J2" "$PUB/pockets")"
+[ "$(echo "$pk" | grep -o '"kind":"system"' | wc -l)" = 6 ] && echo "$pk" | grep -q '"code":"main"' && ok "six default pockets exist from the first sign-in" || bad "pockets: $(echo "$pk" | cut -c1-300)"
+MAIN_ID="$(echo "$pk" | sed -n 's/.*"id":"\([^"]*\)","kind":"system","code":"main".*/\1/p')"
+c="$(kcall POST /pockets '{"name":"سفر","goalMinor":"5000000"}')"
+[ "$c" = 201 ] && grep -q '"kind":"goal"' "$LOG_DIR/last.json" && ok "a goal pocket is created (201)" || bad "create pocket returned $c: $(cat "$LOG_DIR/last.json")"
+GOAL_ID="$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$LOG_DIR/last.json" | head -1)"
+PKEY="$(uuid)"
+for i in 1 2; do
+  curl -s -D "$LOG_DIR/pk$i.headers" -o "$LOG_DIR/pk$i.json" -c "$J2" -b "$J2" -X POST "$PUB/pockets" -H "Origin: $ORIGIN" -H "x-csrf-token: $KTOK" \
+    -H "Idempotency-Key: $PKEY" -H 'content-type: application/json' -d '{"name":"ماشین"}' >/dev/null
+done
+grep -qi '^idempotent-replayed: true' "$LOG_DIR/pk2.headers" && ! grep -qi '^idempotent-replayed' "$LOG_DIR/pk1.headers" && cmp -s "$LOG_DIR/pk1.json" "$LOG_DIR/pk2.json" && ok "the same Idempotency-Key replays the same pocket" || bad "pocket creation was not replayed"
+c="$(kcall PATCH "/pockets/$MAIN_ID" '{"name":"x"}')"
+[ "$c" = 403 ] && grep -q pocket_kind "$LOG_DIR/last.json" && ok "the main pocket cannot be renamed (403 ASSET_RULE)" || bad "renaming the main pocket returned $c"
+c="$(kcall PATCH "/pockets/$GOAL_ID" '{"name":"سفر شمال"}')"
+[ "$c" = 200 ] && ok "a goal pocket is renamed" || bad "rename returned $c"
+c="$(kcall PATCH "/pockets/$GOAL_ID" '{}')"; [ "$c" = 400 ] && ok "an empty pocket change -> 400 VALIDATION" || bad "empty PATCH returned $c"
+prep="$(curl -si -X OPTIONS "$PUB/pockets/$GOAL_ID" -H "Origin: $ORIGIN" -H 'Access-Control-Request-Method: PATCH' -H 'Access-Control-Request-Headers: x-csrf-token,idempotency-key')"
+echo "$prep" | grep -qi '^access-control-allow-methods:.*PATCH' && ok "CORS preflight allows PATCH for /pockets/{id}" || bad "CORS preflight does not allow PATCH"
+
+LOCK_UNTIL="$(date -u -d '+30 days' +%Y-%m-%dT%H:%M:%S.000Z)"; SHORTER="$(date -u -d '+10 days' +%Y-%m-%dT%H:%M:%S.000Z)"
+c="$(kcall POST "/pockets/$GOAL_ID/lock" "{\"until\":\"$LOCK_UNTIL\"}")"
+[ "$c" = 401 ] && grep -q STEP_UP_REQUIRED "$LOG_DIR/last.json" && grep -q pocket_lock "$LOG_DIR/last.json" && ok "locking a pocket needs a step-up (401 STEP_UP_REQUIRED, purpose pocket_lock)" || bad "lock without step-up returned $c: $(cat "$LOG_DIR/last.json")"
+echo "  (waiting 61 s: the step-up one-time code shares the sign-in's 60 s resend cooldown)"; sleep 61
+c="$(kcall POST /auth/step-up/otp/request '{"purpose":"pocket_lock"}')"; [ "$c" = 202 ] && ok "step-up code requested" || bad "step-up request returned $c: $(cat "$LOG_DIR/last.json")"
+sleep 1
+SCODE="$(grep -aoE "one-time code for \\$E2: [0-9]{6}" "$LOG_DIR/server.log" | tail -1 | grep -oE '[0-9]{6}$')"
+c="$(kcall POST /auth/step-up/otp "{\"purpose\":\"pocket_lock\",\"code\":\"$SCODE\"}")"; [ "$c" = 200 ] && ok "step-up passed" || bad "step-up verify returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(kcall POST "/pockets/$GOAL_ID/lock" "{\"until\":\"$LOCK_UNTIL\"}")"
+[ "$c" = 200 ] && grep -q '"lockedUntil":"' "$LOG_DIR/last.json" && ok "the pocket is locked until $LOCK_UNTIL" || bad "lock returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(kcall POST "/pockets/$GOAL_ID/lock" "{\"until\":\"$SHORTER\"}")"
+[ "$c" = 403 ] && grep -q POCKET_LOCKED "$LOG_DIR/last.json" && ok "a lock can never be shortened (403 POCKET_LOCKED)" || bad "shorter lock returned $c: $(cat "$LOG_DIR/last.json")"
+curl -s -b "$J2" "$PUB/pockets" | grep -q '"code":"POCKET_LOCKED"' && ok "the locked pocket's allowedActions say POCKET_LOCKED" || bad "allowedActions do not mention the lock"
+c="$(kcall POST "/pockets/$MAIN_ID/lock" "{\"until\":\"$LOCK_UNTIL\"}")"
+[ "$c" = 403 ] && grep -q pocket_kind "$LOG_DIR/last.json" && ok "the main pocket cannot be locked" || bad "locking the main pocket returned $c"
+
+tx="$(curl -s -b "$J2" "$PUB/transactions")"; echo "$tx" | grep -q '"items":\[\]' && ok "GET /transactions is empty for a customer with no postings" || bad "transactions: $tx"
+c="$(curl -s -o /dev/null -w '%{http_code}' -b "$J2" "$PUB/transactions/KF-ZZZZZZZZZZ")"; [ "$c" = 404 ] && ok "an unknown transaction reference -> 404" || bad "unknown ref returned $c"
+c="$(curl -s -o /dev/null -w '%{http_code}' -b "$J2" "$PUB/transactions?limit=0")"; [ "$c" = 400 ] && ok "a bad transactions query -> 400" || bad "limit=0 returned $c"
+for act in pocket.created pocket.updated pocket.locked; do
+  n="$(ownersql "select count(*) from audit_log where action = '$act'")"; [ "${n:-0}" -ge 1 ] 2>/dev/null && ok "audit_log has $act" || bad "audit_log has no $act"
+done
+n="$(ownersql "select count(*) from information_schema.columns where table_name='ledger_transactions' and column_name='ref'")"
+[ "$n" = 1 ] && ok "ledger_transactions has the ref column (migration 0008)" || bad "no ledger_transactions.ref column"
+n="$(ownersql "select count(*) from pockets p join owners o on o.id = p.owner_id where o.kind = 'user' and p.kind = 'system'")"
+[ "${n:-0}" -ge 6 ] 2>/dev/null && ok "default pockets are stored for customers ($n)" || bad "default pockets missing in the database"
 
 kill "$SRV" 2>/dev/null
 for _ in $(seq 1 30); do kill -0 "$SRV" 2>/dev/null || break; sleep 0.5; done

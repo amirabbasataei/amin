@@ -14,6 +14,7 @@ export const PROBLEM_CODES = {
   DAILY_LIMIT: { status: 403, title: "Daily limit exceeded" },
   ASSET_RULE: { status: 403, title: "Not allowed for this asset" },
   INSUFFICIENT_FUNDS: { status: 409, title: "Insufficient funds" },
+  POCKET_LIMIT: { status: 409, title: "The maximum number of pockets is reached" },
   // Quotes, auth, approvals
   QUOTE_EXPIRED: { status: 409, title: "Quote expired" },
   QUOTE_MISMATCH: { status: 409, title: "Quote does not match the request" },

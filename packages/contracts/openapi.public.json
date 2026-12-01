@@ -6,6 +6,179 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/assets": {
+      "get": {
+        "operationId": "wallet_assets",
+        "summary": "The asset catalog with its current rules",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "assets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "product": {
+                            "type": "string",
+                            "enum": [
+                              "kif",
+                              "amian",
+                              "qatreh",
+                              "gold"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "decimals": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "minor units = amount * 10^decimals"
+                          },
+                          "countsInTotal": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "live",
+                              "soon",
+                              "disabled"
+                            ]
+                          },
+                          "statusNote": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rules": {
+                            "type": "object",
+                            "properties": {
+                              "transferable": {
+                                "type": "boolean"
+                              },
+                              "withdrawable": {
+                                "type": "boolean"
+                              },
+                              "convertTo": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "lockDays": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "minKyc": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "noWithdrawReason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "transferable",
+                              "withdrawable",
+                              "convertTo",
+                              "lockDays",
+                              "minKyc",
+                              "noWithdrawReason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "product",
+                          "name",
+                          "shortName",
+                          "unit",
+                          "decimals",
+                          "countsInTotal",
+                          "status",
+                          "statusNote",
+                          "rules"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "assets"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/auth/legacy-link": {
       "post": {
         "operationId": "auth_legacyLink",
@@ -697,7 +870,8 @@
                         "bank_account",
                         "passkey",
                         "gift",
-                        "org_withdraw"
+                        "org_withdraw",
+                        "pocket_lock"
                       ]
                     },
                     "validUntil": {
@@ -789,7 +963,8 @@
                       "bank_account",
                       "passkey",
                       "gift",
-                      "org_withdraw"
+                      "org_withdraw",
+                      "pocket_lock"
                     ]
                   },
                   "code": {
@@ -930,7 +1105,8 @@
                       "bank_account",
                       "passkey",
                       "gift",
-                      "org_withdraw"
+                      "org_withdraw",
+                      "pocket_lock"
                     ]
                   }
                 },
@@ -965,7 +1141,8 @@
                         "bank_account",
                         "passkey",
                         "gift",
-                        "org_withdraw"
+                        "org_withdraw",
+                        "pocket_lock"
                       ]
                     },
                     "validUntil": {
@@ -1057,7 +1234,8 @@
                       "bank_account",
                       "passkey",
                       "gift",
-                      "org_withdraw"
+                      "org_withdraw",
+                      "pocket_lock"
                     ]
                   },
                   "challengeId": {
@@ -1263,7 +1441,8 @@
                       "bank_account",
                       "passkey",
                       "gift",
-                      "org_withdraw"
+                      "org_withdraw",
+                      "pocket_lock"
                     ]
                   }
                 },
@@ -3122,6 +3301,1660 @@
         ]
       }
     },
+    "/pockets": {
+      "get": {
+        "operationId": "pockets_list",
+        "summary": "The customer's pockets",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pockets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "system",
+                              "goal",
+                              "org"
+                            ]
+                          },
+                          "code": {
+                            "description": "Stable name of a default pocket, e.g. main; null for goals",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "product": {
+                            "type": "string",
+                            "enum": [
+                              "kif",
+                              "amian",
+                              "qatreh",
+                              "gold"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "icon": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "goalMinor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(0|[1-9]\\d{0,77})$",
+                                "description": "Minor units as a decimal string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lockedUntil": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "ISO 8601, UTC"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Set only while the lock is in force (server clock)"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "description": "ISO 8601, UTC"
+                          },
+                          "valueMinor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(0|[1-9]\\d{0,77})$",
+                                "description": "Minor units as a decimal string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Rial value of what the pocket holds"
+                          },
+                          "complete": {
+                            "type": "boolean",
+                            "description": "False while some holding has no price yet"
+                          },
+                          "allowedActions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "type": "string"
+                                },
+                                "allowed": {
+                                  "type": "boolean"
+                                },
+                                "reason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "params": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {}
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "params"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why the action is refused: a problem code with its params; null when allowed"
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "allowed",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "code",
+                          "product",
+                          "name",
+                          "color",
+                          "icon",
+                          "goalMinor",
+                          "lockedUntil",
+                          "createdAt",
+                          "valueMinor",
+                          "complete",
+                          "allowedActions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "pockets"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "pockets_create",
+        "summary": "Create a goal pocket",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "201": {
+            "description": "The new pocket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "system",
+                        "goal",
+                        "org"
+                      ]
+                    },
+                    "code": {
+                      "description": "Stable name of a default pocket, e.g. main; null for goals",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "enum": [
+                        "kif",
+                        "amian",
+                        "qatreh",
+                        "gold"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "icon": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "goalMinor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Minor units as a decimal string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lockedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "ISO 8601, UTC"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set only while the lock is in force (server clock)"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "description": "ISO 8601, UTC"
+                    },
+                    "valueMinor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Minor units as a decimal string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Rial value of what the pocket holds"
+                    },
+                    "complete": {
+                      "type": "boolean",
+                      "description": "False while some holding has no price yet"
+                    },
+                    "allowedActions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "allowed": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "params": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "params"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the action is refused: a problem code with its params; null when allowed"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "allowed",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "code",
+                    "product",
+                    "name",
+                    "color",
+                    "icon",
+                    "goalMinor",
+                    "lockedUntil",
+                    "createdAt",
+                    "valueMinor",
+                    "complete",
+                    "allowedActions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION`) or a required header is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency key reused with a different request, or still in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{1,23}$",
+                    "description": "A display token the client maps to a colour or icon"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{1,23}$",
+                    "description": "A display token the client maps to a colour or icon"
+                  },
+                  "goalMinor": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,17}$",
+                    "description": "Goal in rial minor units"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pockets/{id}": {
+      "patch": {
+        "operationId": "pockets_update",
+        "summary": "Change a goal pocket's name, colour, icon or goal",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated pocket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "system",
+                        "goal",
+                        "org"
+                      ]
+                    },
+                    "code": {
+                      "description": "Stable name of a default pocket, e.g. main; null for goals",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "enum": [
+                        "kif",
+                        "amian",
+                        "qatreh",
+                        "gold"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "icon": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "goalMinor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Minor units as a decimal string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lockedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "ISO 8601, UTC"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set only while the lock is in force (server clock)"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "description": "ISO 8601, UTC"
+                    },
+                    "valueMinor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Minor units as a decimal string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Rial value of what the pocket holds"
+                    },
+                    "complete": {
+                      "type": "boolean",
+                      "description": "False while some holding has no price yet"
+                    },
+                    "allowedActions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "allowed": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "params": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "params"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the action is refused: a problem code with its params; null when allowed"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "allowed",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "code",
+                    "product",
+                    "name",
+                    "color",
+                    "icon",
+                    "goalMinor",
+                    "lockedUntil",
+                    "createdAt",
+                    "valueMinor",
+                    "complete",
+                    "allowedActions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION`) or a required header is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency key reused with a different request, or still in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{1,23}$",
+                    "description": "A display token the client maps to a colour or icon"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{1,23}$",
+                    "description": "A display token the client maps to a colour or icon"
+                  },
+                  "goalMinor": {
+                    "description": "null removes the goal",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[1-9]\\d{0,17}$",
+                        "description": "Goal in rial minor units"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pockets/{id}/lock": {
+      "post": {
+        "operationId": "pockets_lock",
+        "summary": "Lock a goal pocket until a date (irreversible; needs step-up)",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "200": {
+            "description": "The locked pocket",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "system",
+                        "goal",
+                        "org"
+                      ]
+                    },
+                    "code": {
+                      "description": "Stable name of a default pocket, e.g. main; null for goals",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "product": {
+                      "type": "string",
+                      "enum": [
+                        "kif",
+                        "amian",
+                        "qatreh",
+                        "gold"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "icon": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "goalMinor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Minor units as a decimal string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lockedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "description": "ISO 8601, UTC"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set only while the lock is in force (server clock)"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "description": "ISO 8601, UTC"
+                    },
+                    "valueMinor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Minor units as a decimal string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Rial value of what the pocket holds"
+                    },
+                    "complete": {
+                      "type": "boolean",
+                      "description": "False while some holding has no price yet"
+                    },
+                    "allowedActions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "allowed": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "params": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "params"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the action is refused: a problem code with its params; null when allowed"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "allowed",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "code",
+                    "product",
+                    "name",
+                    "color",
+                    "icon",
+                    "goalMinor",
+                    "lockedUntil",
+                    "createdAt",
+                    "valueMinor",
+                    "complete",
+                    "allowedActions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION`) or a required header is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`), or a fresh OTP/passkey check is missing (`STEP_UP_REQUIRED`, `params.purpose` and `params.methods`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency key reused with a different request, or still in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-step-up": "pocket_lock",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "until": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "description": "ISO 8601 instant; must be in the future and later than any current lock"
+                  }
+                },
+                "required": [
+                  "until"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions": {
+      "get": {
+        "operationId": "transactions_list",
+        "summary": "The customer's transactions, newest first",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ref": {
+                            "type": "string",
+                            "description": "Customer-visible reference, e.g. KF-7H2K9QXM4B"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "description": "ISO 8601, UTC"
+                          },
+                          "entries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "pocketId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "assetId": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "free",
+                                    "blocked",
+                                    "locked",
+                                    "pending",
+                                    "pledged",
+                                    "claimable"
+                                  ]
+                                },
+                                "amountMinor": {
+                                  "type": "string",
+                                  "pattern": "^-?(0|[1-9]\\d{0,77})$",
+                                  "description": "Signed minor units as a decimal string: positive credited the pocket"
+                                }
+                              },
+                              "required": [
+                                "pocketId",
+                                "assetId",
+                                "state",
+                                "amountMinor"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "type",
+                          "createdAt",
+                          "entries"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION`) or a required header is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "assetId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "pocketId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only transactions at or after this instant",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only transactions before this instant",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/transactions/{ref}": {
+      "get": {
+        "operationId": "transactions_get",
+        "summary": "One transaction by its reference",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "description": "Customer-visible reference, e.g. KF-7H2K9QXM4B"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "description": "ISO 8601, UTC"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "pocketId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "assetId": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "free",
+                              "blocked",
+                              "locked",
+                              "pending",
+                              "pledged",
+                              "claimable"
+                            ]
+                          },
+                          "amountMinor": {
+                            "type": "string",
+                            "pattern": "^-?(0|[1-9]\\d{0,77})$",
+                            "description": "Signed minor units as a decimal string: positive credited the pocket"
+                          }
+                        },
+                        "required": [
+                          "pocketId",
+                          "assetId",
+                          "state",
+                          "amountMinor"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "type",
+                    "createdAt",
+                    "entries"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (`VALIDATION`) or a required header is missing",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/wallet": {
+      "get": {
+        "operationId": "wallet_getWallet",
+        "summary": "Holdings, totals and allowed actions",
+        "tags": [
+          "wallet"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "assetId": {
+                          "type": "string",
+                          "const": "rial"
+                        },
+                        "totalMinor": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Value of the holdings that count towards the total"
+                        },
+                        "withdrawableMinor": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Free or claimable rial in pockets that are not locked"
+                        },
+                        "givingMinor": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,77})$",
+                          "description": "Value of the holdings that do not count (charity, waqf)"
+                        },
+                        "complete": {
+                          "type": "boolean",
+                          "description": "False while some holding has no price yet, so the totals are a lower bound"
+                        }
+                      },
+                      "required": [
+                        "assetId",
+                        "totalMinor",
+                        "withdrawableMinor",
+                        "givingMinor",
+                        "complete"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "holdings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The ledger account id"
+                          },
+                          "pocketId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "assetId": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "free",
+                              "blocked",
+                              "locked",
+                              "pending",
+                              "pledged",
+                              "claimable"
+                            ]
+                          },
+                          "amountMinor": {
+                            "type": "string",
+                            "pattern": "^(0|[1-9]\\d{0,77})$",
+                            "description": "Minor units as a decimal string"
+                          },
+                          "unlockAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "ISO 8601, UTC"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When a locked position unlocks"
+                          },
+                          "valueMinor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(0|[1-9]\\d{0,77})$",
+                                "description": "Minor units as a decimal string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Rial value; null while there is no price for the asset (before the price feed)"
+                          },
+                          "allowedActions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "action": {
+                                  "type": "string"
+                                },
+                                "allowed": {
+                                  "type": "boolean"
+                                },
+                                "reason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "params": {
+                                          "type": "object",
+                                          "propertyNames": {
+                                            "type": "string"
+                                          },
+                                          "additionalProperties": {}
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "params"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why the action is refused: a problem code with its params; null when allowed"
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "allowed",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "pocketId",
+                          "assetId",
+                          "state",
+                          "amountMinor",
+                          "unlockAt",
+                          "valueMinor",
+                          "allowedActions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "totals",
+                    "holdings"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (`UNAUTHENTICATED`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/webhooks/kyc": {
       "post": {
         "operationId": "kycWebhook_webhook",
@@ -3240,6 +5073,7 @@
               "DAILY_LIMIT",
               "ASSET_RULE",
               "INSUFFICIENT_FUNDS",
+              "POCKET_LIMIT",
               "QUOTE_EXPIRED",
               "QUOTE_MISMATCH",
               "STEP_UP_REQUIRED",

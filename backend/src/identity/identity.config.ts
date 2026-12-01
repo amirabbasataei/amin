@@ -27,6 +27,7 @@ export const STEP_UP_PURPOSES = [
   "passkey",
   "gift",
   "org_withdraw",
+  "pocket_lock",
 ] as const;
 export type StepUpPurpose = (typeof STEP_UP_PURPOSES)[number];
 

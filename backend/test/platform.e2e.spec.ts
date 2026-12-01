@@ -291,6 +291,7 @@ describe("listeners (no database needed)", () => {
       expect(res.headers["access-control-allow-origin"]).toBe(origin);
       expect(String(res.headers["access-control-allow-methods"])).toMatch(/DELETE/);
       expect(String(res.headers["access-control-allow-methods"])).toMatch(/PUT/);
+      expect(String(res.headers["access-control-allow-methods"])).toMatch(/PATCH/);
     }
   });
 

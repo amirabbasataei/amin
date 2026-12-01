@@ -2069,6 +2069,7 @@
               "DAILY_LIMIT",
               "ASSET_RULE",
               "INSUFFICIENT_FUNDS",
+              "POCKET_LIMIT",
               "QUOTE_EXPIRED",
               "QUOTE_MISMATCH",
               "STEP_UP_REQUIRED",

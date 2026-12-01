@@ -9,6 +9,7 @@ import { OutboxRelay } from "../outbox/outbox.relay";
 import { PublicCsrfController } from "../platform/csrf/csrf.controllers";
 import { platformConfig } from "../platform/platform.config";
 import { PlatformModule } from "../platform/platform.module";
+import { WalletModule } from "../wallet/wallet.module";
 
 /** Root of the customer-facing app (port `PORT`). Customer modules are added here as phases land. */
 @Module({})
@@ -23,6 +24,7 @@ export class PublicModule {
         DomainModule,
         IdentityModule.forRoot(env),
         KycModule.forRoot(env),
+        WalletModule,
       ],
       controllers: [PublicCsrfController],
       providers: [OutboxRelay],

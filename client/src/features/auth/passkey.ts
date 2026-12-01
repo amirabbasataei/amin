@@ -23,7 +23,8 @@ export interface Challenge<O> {
   options: O;
 }
 
-export type StepUpPurpose = "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+export type StepUpPurpose =
+  "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw" | "pocket_lock";
 
 export interface PasskeyApi {
   /** Needs a fresh step-up for `passkey`. */

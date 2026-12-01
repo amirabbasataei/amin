@@ -53,6 +53,7 @@ describe("identity routes (no database needed)", () => {
       .filter((r) => !r.publicReason)
       .map((r) => `${r.method} ${r.path}`);
     expect(closed).toEqual([
+      "GET /assets",
       "POST /auth/step-up/otp",
       "POST /auth/step-up/otp/request",
       "POST /auth/step-up/passkey",
@@ -71,6 +72,13 @@ describe("identity routes (no database needed)", () => {
       "POST /me/passkeys/options",
       "GET /me/sessions",
       "DELETE /me/sessions/{id}",
+      "GET /pockets",
+      "POST /pockets",
+      "PATCH /pockets/{id}",
+      "POST /pockets/{id}/lock",
+      "GET /transactions",
+      "GET /transactions/{ref}",
+      "GET /wallet",
     ]);
   });
 

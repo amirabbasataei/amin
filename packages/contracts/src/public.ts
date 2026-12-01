@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The asset catalog with its current rules */
+        get: operations["wallet_assets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/legacy-link": {
         parameters: {
             query?: never;
@@ -414,6 +431,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pockets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's pockets */
+        get: operations["pockets_list"];
+        put?: never;
+        /** Create a goal pocket */
+        post: operations["pockets_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pockets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a goal pocket's name, colour, icon or goal */
+        patch: operations["pockets_update"];
+        trace?: never;
+    };
+    "/pockets/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock a goal pocket until a date (irreversible; needs step-up) */
+        post: operations["pockets_lock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's transactions, newest first */
+        get: operations["transactions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One transaction by its reference */
+        get: operations["transactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Holdings, totals and allowed actions */
+        get: operations["wallet_getWallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks/kyc": {
         parameters: {
             query?: never;
@@ -440,7 +560,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "NATIONAL_ID_INVALID" | "KYC_IDENTITY_MISMATCH" | "KYC_IDENTITY_IN_USE" | "KYC_ALREADY_VERIFIED" | "KYC_PREREQUISITE" | "KYC_CASE_OPEN" | "KYC_PROVIDER_UNAVAILABLE" | "IBAN_INVALID" | "IBAN_NOT_FOUND" | "BANK_OWNER_MISMATCH" | "BANK_ACCOUNT_EXISTS" | "BANK_ACCOUNT_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
+            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "POCKET_LIMIT" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "NATIONAL_ID_INVALID" | "KYC_IDENTITY_MISMATCH" | "KYC_IDENTITY_IN_USE" | "KYC_ALREADY_VERIFIED" | "KYC_PREREQUISITE" | "KYC_CASE_OPEN" | "KYC_PROVIDER_UNAVAILABLE" | "IBAN_INVALID" | "IBAN_NOT_FOUND" | "BANK_OWNER_MISMATCH" | "BANK_ACCOUNT_EXISTS" | "BANK_ACCOUNT_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
             params: {
                 [key: string]: unknown;
             };
@@ -460,6 +580,77 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    wallet_assets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        assets: {
+                            id: string;
+                            kind: string;
+                            /** @enum {string} */
+                            product: "kif" | "amian" | "qatreh" | "gold";
+                            name: string;
+                            shortName: string;
+                            unit: string;
+                            /** @description minor units = amount * 10^decimals */
+                            decimals: number;
+                            countsInTotal: boolean;
+                            /** @enum {string} */
+                            status: "live" | "soon" | "disabled";
+                            statusNote: string | null;
+                            rules: {
+                                transferable: boolean;
+                                withdrawable: boolean;
+                                convertTo: string[];
+                                lockDays: number;
+                                minKyc: number;
+                                noWithdrawReason: string | null;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     auth_legacyLink: {
         parameters: {
             query?: never;
@@ -903,7 +1094,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw" | "pocket_lock";
                     code: string;
                 };
             };
@@ -917,7 +1108,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+                        purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw" | "pocket_lock";
                         /** @description ISO 8601, UTC: when the check stops counting */
                         validUntil: string;
                     };
@@ -986,7 +1177,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw" | "pocket_lock";
                 };
             };
         };
@@ -1073,7 +1264,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw" | "pocket_lock";
                     challengeId: string;
                     credential: {
                         id: string;
@@ -1103,7 +1294,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+                        purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw" | "pocket_lock";
                         /** @description ISO 8601, UTC: when the check stops counting */
                         validUntil: string;
                     };
@@ -1170,7 +1361,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw";
+                    purpose: "withdraw" | "bank_account" | "passkey" | "gift" | "org_withdraw" | "pocket_lock";
                 };
             };
         };
@@ -2344,6 +2535,702 @@ export interface operations {
             };
             /** @description CSRF check failed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pockets_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pockets: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "system" | "goal" | "org";
+                            /** @description Stable name of a default pocket, e.g. main; null for goals */
+                            code: string | null;
+                            /** @enum {string} */
+                            product: "kif" | "amian" | "qatreh" | "gold";
+                            name: string;
+                            color: string | null;
+                            icon: string | null;
+                            goalMinor: string | null;
+                            /** @description Set only while the lock is in force (server clock) */
+                            lockedUntil: string | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description Rial value of what the pocket holds */
+                            valueMinor: string | null;
+                            /** @description False while some holding has no price yet */
+                            complete: boolean;
+                            allowedActions: {
+                                action: string;
+                                allowed: boolean;
+                                /** @description Why the action is refused: a problem code with its params; null when allowed */
+                                reason: {
+                                    code: string;
+                                    params: {
+                                        [key: string]: unknown;
+                                    };
+                                } | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pockets_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @description A display token the client maps to a colour or icon */
+                    color?: string;
+                    /** @description A display token the client maps to a colour or icon */
+                    icon?: string;
+                    /** @description Goal in rial minor units */
+                    goalMinor?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new pocket */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "system" | "goal" | "org";
+                        /** @description Stable name of a default pocket, e.g. main; null for goals */
+                        code: string | null;
+                        /** @enum {string} */
+                        product: "kif" | "amian" | "qatreh" | "gold";
+                        name: string;
+                        color: string | null;
+                        icon: string | null;
+                        goalMinor: string | null;
+                        /** @description Set only while the lock is in force (server clock) */
+                        lockedUntil: string | null;
+                        /** @description ISO 8601, UTC */
+                        createdAt: string;
+                        /** @description Rial value of what the pocket holds */
+                        valueMinor: string | null;
+                        /** @description False while some holding has no price yet */
+                        complete: boolean;
+                        allowedActions: {
+                            action: string;
+                            allowed: boolean;
+                            /** @description Why the action is refused: a problem code with its params; null when allowed */
+                            reason: {
+                                code: string;
+                                params: {
+                                    [key: string]: unknown;
+                                };
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pockets_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @description A display token the client maps to a colour or icon */
+                    color?: string;
+                    /** @description A display token the client maps to a colour or icon */
+                    icon?: string;
+                    /** @description null removes the goal */
+                    goalMinor?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated pocket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "system" | "goal" | "org";
+                        /** @description Stable name of a default pocket, e.g. main; null for goals */
+                        code: string | null;
+                        /** @enum {string} */
+                        product: "kif" | "amian" | "qatreh" | "gold";
+                        name: string;
+                        color: string | null;
+                        icon: string | null;
+                        goalMinor: string | null;
+                        /** @description Set only while the lock is in force (server clock) */
+                        lockedUntil: string | null;
+                        /** @description ISO 8601, UTC */
+                        createdAt: string;
+                        /** @description Rial value of what the pocket holds */
+                        valueMinor: string | null;
+                        /** @description False while some holding has no price yet */
+                        complete: boolean;
+                        allowedActions: {
+                            action: string;
+                            allowed: boolean;
+                            /** @description Why the action is refused: a problem code with its params; null when allowed */
+                            reason: {
+                                code: string;
+                                params: {
+                                    [key: string]: unknown;
+                                };
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pockets_lock: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 instant; must be in the future and later than any current lock
+                     */
+                    until: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The locked pocket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "system" | "goal" | "org";
+                        /** @description Stable name of a default pocket, e.g. main; null for goals */
+                        code: string | null;
+                        /** @enum {string} */
+                        product: "kif" | "amian" | "qatreh" | "gold";
+                        name: string;
+                        color: string | null;
+                        icon: string | null;
+                        goalMinor: string | null;
+                        /** @description Set only while the lock is in force (server clock) */
+                        lockedUntil: string | null;
+                        /** @description ISO 8601, UTC */
+                        createdAt: string;
+                        /** @description Rial value of what the pocket holds */
+                        valueMinor: string | null;
+                        /** @description False while some holding has no price yet */
+                        complete: boolean;
+                        allowedActions: {
+                            action: string;
+                            allowed: boolean;
+                            /** @description Why the action is refused: a problem code with its params; null when allowed */
+                            reason: {
+                                code: string;
+                                params: {
+                                    [key: string]: unknown;
+                                };
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`), or a fresh OTP/passkey check is missing (`STEP_UP_REQUIRED`, `params.purpose` and `params.methods`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    transactions_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                assetId?: string;
+                pocketId?: string;
+                type?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @description Customer-visible reference, e.g. KF-7H2K9QXM4B */
+                            ref: string;
+                            type: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            entries: {
+                                /** Format: uuid */
+                                pocketId: string;
+                                assetId: string;
+                                /** @enum {string} */
+                                state: "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
+                                /** @description Signed minor units as a decimal string: positive credited the pocket */
+                                amountMinor: string;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    transactions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Customer-visible reference, e.g. KF-7H2K9QXM4B */
+                        ref: string;
+                        type: string;
+                        /** @description ISO 8601, UTC */
+                        createdAt: string;
+                        entries: {
+                            /** Format: uuid */
+                            pocketId: string;
+                            assetId: string;
+                            /** @enum {string} */
+                            state: "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
+                            /** @description Signed minor units as a decimal string: positive credited the pocket */
+                            amountMinor: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    wallet_getWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        totals: {
+                            /** @constant */
+                            assetId: "rial";
+                            /** @description Value of the holdings that count towards the total */
+                            totalMinor: string;
+                            /** @description Free or claimable rial in pockets that are not locked */
+                            withdrawableMinor: string;
+                            /** @description Value of the holdings that do not count (charity, waqf) */
+                            givingMinor: string;
+                            /** @description False while some holding has no price yet, so the totals are a lower bound */
+                            complete: boolean;
+                        };
+                        holdings: {
+                            /**
+                             * Format: uuid
+                             * @description The ledger account id
+                             */
+                            id: string;
+                            /** Format: uuid */
+                            pocketId: string;
+                            assetId: string;
+                            /** @enum {string} */
+                            state: "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
+                            /** @description Minor units as a decimal string */
+                            amountMinor: string;
+                            /** @description When a locked position unlocks */
+                            unlockAt: string | null;
+                            /** @description Rial value; null while there is no price for the asset (before the price feed) */
+                            valueMinor: string | null;
+                            allowedActions: {
+                                action: string;
+                                allowed: boolean;
+                                /** @description Why the action is refused: a problem code with its params; null when allowed */
+                                reason: {
+                                    code: string;
+                                    params: {
+                                        [key: string]: unknown;
+                                    };
+                                } | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { AuditService } from "../audit/audit.service";
 import { Db } from "../platform/db/db";
+import { ensureDefaultPockets } from "../wallet/default-pockets";
 
 export interface UserRow {
   id: string;
@@ -64,6 +65,8 @@ export class IdentityService {
       );
       const ownerId = owner.rows[0]?.id;
       if (!ownerId) throw new Error("owner lookup failed after upsert");
+      // Idempotent: also gives customers who signed up before the wallet existed their pockets.
+      await ensureDefaultPockets(tx, ownerId);
 
       if (created) {
         await this.audit.record(
