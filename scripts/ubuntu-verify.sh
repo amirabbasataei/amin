@@ -272,6 +272,18 @@ if [ -z "$(git status --porcelain packages/contracts)" ]; then ok "contracts are
 # ---------------------------------------------------------------- 10. live server smoke test
 step "10. Live server (built output, connected as amin_app)"
 PUB="http://127.0.0.1:${PORT:-4000}"; ADM="http://127.0.0.1:${ADMIN_PORT:-4001}"
+# A server left over from an earlier run (or the compose backend) would answer instead of the build under test:
+# stale CORS headers, OTP codes that never reach server.log, a CIDR restart that never takes the port.
+for p in "${PORT:-4000}" "${ADMIN_PORT:-4001}" 3100; do
+  if ss -ltn "sport = :$p" 2>/dev/null | grep -q LISTEN; then
+    bad "port $p is already in use, so the checks below would hit the wrong server: $(ss -ltnp "sport = :$p" 2>/dev/null | tail -1 | tr -s ' ')"
+    STALE_PORT=1
+  fi
+done
+if [ "${STALE_PORT:-0}" = 1 ]; then
+  echo "Stop whatever holds those ports (for example: pkill -f 'node dist/main.js'; docker compose stop backend) and run again." >&2
+  exit 1
+fi
 rcli flushdb >/dev/null 2>&1
 ( cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development exec node dist/main.js >"$LOG_DIR/server.log" 2>&1 ) & echo $! >"$LOG_DIR/server.pid"
 SRV="$(cat "$LOG_DIR/server.pid")"
