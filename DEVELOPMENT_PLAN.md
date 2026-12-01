@@ -772,7 +772,7 @@ None of these block the phases before the one listed.
 | 8 | Admin app scaffold | A | ☑ | f596a45 |
 | 9 | Passkeys & step-up | B/C | ☑ | 33e88ca |
 | 10 | KYC & bank accounts | B | ☑ | 5ef1eca |
-| 11 | Policy engine, wallet & pockets API | B | ☑ | (commit recorded below) |
+| 11 | Policy engine, wallet & pockets API | B | ☑ | af2591e |
 | 12 | Client API foundation | C | ☐ | |
 | 13 | Admin: support & users | A/B | ☐ | |
 | 14 | Maker-checker & adjustments | B/A | ☐ | |
