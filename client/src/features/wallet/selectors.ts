@@ -1,18 +1,10 @@
 "use client";
-import { useWallet } from "@/lib/store";
-import type { BalanceState } from "@/lib/types";
+import { useDemoStore } from "@/lib/store";
 
-export const STATE_LABEL: Record<BalanceState, string> = {
-  free: "آزاد",
-  blocked: "مسدود",
-  locked: "قفل‌شده",
-  pending: "در انتظار تسویه",
-  pledged: "وثیقه‌شده",
-  claimable: "قابل‌برداشت",
-};
+export { STATE_LABEL } from "./state-label";
 
-/** Pocket display name by id ("" when unknown). */
+/** Pocket display name by id ("" when unknown) on the temporary store. @deprecated temp */
 export function usePocketName() {
-  const { state } = useWallet();
+  const { state } = useDemoStore();
   return (id: string) => state.pockets.find((p) => p.id === id)?.name ?? "";
 }

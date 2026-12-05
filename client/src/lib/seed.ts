@@ -1,4 +1,3 @@
-import { env } from "./env";
 import type { Asset, KycLevel, WalletState } from "./types";
 
 const day = 864e5;
@@ -299,12 +298,6 @@ export const LIMITS: Record<
 export const WITHDRAW_FEE = 50_000;
 export const CONVERT_FEE_PCT = 0.3;
 
-/** نشانی سایت محصولات؛ نشانی امیان را با نشانی واقعی جایگزین کنید */
-export const PRODUCT_SITES: Record<string, string> = {
-  amian: env.NEXT_PUBLIC_AMIAN_URL,
-  qatreh: env.NEXT_PUBLIC_KARIMAN_URL,
-};
-
 export const MERCHANTS = [
   { id: "m1", name: "کافه‌ی نمونه" },
   { id: "m2", name: "سوپرمارکت نمونه" },
@@ -348,10 +341,6 @@ export const PLANS = [
 
 export function seedState(): WalletState {
   return {
-    version: 12,
-    signedIn: false,
-    userName: "سارا احمدی",
-    userId: "KF-40718",
     kyc: 2,
     usedToday: { tx: 30_000_000, withdraw: 0 },
     pockets: [
@@ -724,58 +713,7 @@ export function seedState(): WalletState {
         verified: false,
       },
     ],
-    notices: [
-      {
-        id: "n0",
-        title: "۳ روز دیگر ۲٬۰۰۰٬۰۰۰ ریال پرداخت می‌شود",
-        body: "نذر ماهانه برای مدرسه‌ی روستایی. اگر نمی‌خواهید، متوقفش کنید.",
-        at: ago(0, 1),
-        read: false,
-        href: "/auto",
-      },
-      {
-        id: "n1",
-        title: "سود نیروگاه خورشیدی آماده‌ی برداشت است",
-        body: "۶٬۲۳۵٬۰۰۰ ریال در جیب جمع‌سپاری امیان نشسته است.",
-        at: ago(0, 3),
-        read: false,
-        href: "/activity/t1",
-      },
-      {
-        id: "n2",
-        title: "شارژ شما منتظر تأیید بانک است",
-        body: "معمولاً تا ۱۵ دقیقه روشن می‌شود. نیازی به پرداخت دوباره نیست.",
-        at: ago(0, 5),
-        read: false,
-        href: "/activity/t2",
-      },
-      {
-        id: "n3",
-        title: "گزارش جدید مدرسه‌ی روستایی منتشر شد",
-        body: "دیوارچینی طبقه‌ی اول تمام شد.",
-        at: ago(2),
-        read: true,
-        href: "/give",
-      },
-    ],
     migration: "done",
-    approvals: [
-      {
-        id: "a1",
-        title: "اصلاح مغایرت درگاه",
-        detail: "ثبت ۵٬۰۰۰٬۰۰۰ ریال برای KF-8841031",
-        maker: "نگار کریمی، مالی",
-        status: "waiting",
-      },
-      {
-        id: "a2",
-        title: "تغییر کارمزد برداشت",
-        detail: "از ۵۰٬۰۰۰ به ۶۰٬۰۰۰ ریال",
-        maker: "علی رضایی، مدیریت",
-        status: "waiting",
-      },
-    ],
-    disputes: [],
     usedKeys: [],
     roundUp: { on: true, step: 100_000, pocketId: "emergency" },
     split: {

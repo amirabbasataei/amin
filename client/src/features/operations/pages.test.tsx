@@ -1,27 +1,49 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Gift from "@/app/(app)/gift/page";
 import Topup from "@/app/(app)/topup/page";
 import Withdraw from "@/app/(app)/withdraw/page";
 import { seedState } from "@/lib/seed";
-import { WalletProvider } from "@/lib/store";
+import { DemoStoreProvider, useDemoStore } from "@/lib/store";
 import type { WalletState } from "@/lib/types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-const stored = () => JSON.parse(localStorage.getItem("kif-demo-state") ?? "{}") as WalletState;
-const page = (ui: React.ReactNode) => render(<WalletProvider>{ui}</WalletProvider>);
+let held: WalletState | undefined;
+const keep = (state: WalletState) => {
+  held = state;
+};
+function Probe({ onState }: { onState: (state: WalletState) => void }) {
+  const { state } = useDemoStore();
+  useEffect(() => onState(state), [state, onState]);
+  return null;
+}
+const stored = () => {
+  if (!held) throw new Error("nothing rendered");
+  return held;
+};
+const page = (ui: React.ReactNode, initial?: Partial<WalletState>) =>
+  render(
+    <DemoStoreProvider initial={initial}>
+      {ui}
+      <Probe onState={keep} />
+    </DemoStoreProvider>,
+  );
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  held = undefined;
+  localStorage.clear();
+});
 
 // These run real pages against the real temporary store: form -> review -> receipt.
 describe("operation pages on OperationFlow", () => {
-  it("topup: no problems means no review step; the transaction is stored under a UUID key", async () => {
+  it("topup: no problems means no review step; the transaction is kept under a UUID key", async () => {
     page(<Topup />);
     type("مبلغ", "5000000");
     await act(async () => click("پرداخت با درگاه"));
@@ -29,6 +51,15 @@ describe("operation pages on OperationFlow", () => {
     const [tx] = stored().txs;
     expect(tx?.id).toMatch(UUID);
     expect(tx?.type).toBe("topup");
+    expect(tx?.amount).toBe(5_000_000);
+  });
+
+  it("nothing of the sample store reaches the browser's storage", async () => {
+    page(<Topup />);
+    type("مبلغ", "5000000");
+    await act(async () => click("پرداخت با درگاه"));
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
   });
 
   it("topup: below the minimum the button stays disabled", () => {
@@ -57,8 +88,7 @@ describe("operation pages on OperationFlow", () => {
   });
 
   it("withdraw: a group that is being moved stops the page with the translated message", async () => {
-    localStorage.setItem("kif-demo-state", JSON.stringify({ ...seedState(), migration: "moving" }));
-    page(<Withdraw />);
+    page(<Withdraw />, { migration: "moving" });
     expect(await screen.findByRole("alert")).toHaveTextContent("انتقال گروه شما در جریان است");
     expect(screen.queryByRole("button", { name: "ادامه" })).not.toBeInTheDocument();
   });

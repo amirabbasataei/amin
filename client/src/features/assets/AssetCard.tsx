@@ -2,10 +2,10 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Banknotes, Chip, CoinStack, CryptoCoins, GoldBars } from "@/components/Art3D";
-import { fa } from "@/lib/format";
-import { asset } from "@/lib/seed";
-import { valueOf } from "@/lib/store";
-import type { WalletState } from "@/lib/types";
+import { formatAmount } from "@/lib/format";
+import type { Group } from "./groups";
+
+export { ASSET_GROUPS, type AssetKey, type Group } from "./groups";
 
 const token = (name: string) => `var(--color-asset-${name})`;
 
@@ -22,33 +22,6 @@ export const ASSET_STYLE: Record<
     art: (x) => <CryptoCoins size={x} />,
   },
 };
-
-export const ASSET_GROUPS = [
-  { key: "rial", label: "نقد ریال", unit: "ریال", dec: 0 },
-  { key: "usd", label: "دلار", unit: "دلار", dec: 2 },
-  { key: "gold", label: "طلا", unit: "گرم", dec: 3 },
-  { key: "crypto", label: "رمزارز", unit: "ریال ارزش کل", dec: 0 },
-] as const;
-export type AssetKey = (typeof ASSET_GROUPS)[number]["key"];
-export type Group = {
-  key: AssetKey;
-  label: string;
-  unit: string;
-  dec: number;
-  amount: number;
-  rial: number;
-};
-
-/** دارایی‌ها همان موجودی کیف اصلی‌اند؛ پول داخل جیب‌ها جدا شمرده می‌شود */
-export function assetGroups(state: WalletState): Group[] {
-  return ASSET_GROUPS.map((g) => {
-    const hs = state.holdings.filter(
-      (h) => h.pocketId === "main" && asset(h.assetId).kind === g.key,
-    );
-    const rial = hs.reduce((a, h) => a + valueOf(h), 0);
-    return { ...g, amount: g.key === "crypto" ? rial : hs.reduce((a, h) => a + h.amount, 0), rial };
-  });
-}
 
 export function AssetCard({
   g,
@@ -83,9 +56,11 @@ export function AssetCard({
       </span>
       <span className="relative">
         <span className={`block font-black leading-tight ${big ? "text-[34px]" : "text-[25px]"}`}>
-          {hide ? "••••" : fa(g.amount, g.dec)}
+          {hide ? "••••" : g.amountMinor === null ? "—" : formatAmount(g.amountMinor, g.decimals)}
         </span>
-        <span className="block text-[13px] text-white/80">{g.unit}</span>
+        <span className="block text-[13px] text-white/80">
+          {g.amountMinor === null ? "هنوز قیمت ندارد" : g.unit}
+        </span>
       </span>
     </>
   );

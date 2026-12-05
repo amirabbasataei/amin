@@ -5,19 +5,20 @@ import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { fa, parseAmount, rial } from "@/lib/format";
+import { demoNumber } from "@/lib/demo-amount";
+import { fa, rial } from "@/lib/format";
 import { PROJECTS, asset } from "@/lib/seed";
-import { check, problemOf, roundUpOf, useWallet } from "@/lib/store";
+import { check, problemOf, roundUpOf, useDemoStore } from "@/lib/store";
 
 export default function Pay() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const [pid, setPid] = useState<string | null>(null);
   const [source, setSource] = useDefaultSource();
   const [v, setV] = useState("");
   const p = PROJECTS.find((x) => x.id === pid);
   const a = asset(p?.assetId ?? "rial");
-  const n = parseAmount(v);
+  const n = demoNumber(v);
   const h = w.state.holdings.find((x) => x.id === source);
   const fee = p ? Math.round((n * a.rules.feePct) / 100) : 0;
   const gate = check(w.state, { op: "invest", asset: a });

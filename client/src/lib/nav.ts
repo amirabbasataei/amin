@@ -19,7 +19,7 @@ export type AccountSurface = "menu" | "profile";
  */
 const ACCOUNT_NAV: { href: string; label: string; icon: Icon; on: AccountSurface[] }[] = [
   { href: "/gift", label: "کارت هدیه", icon: Ic.Gift, on: ["menu", "profile"] },
-  { href: "/pockets#settings", label: "قواعد خودکار جیب‌ها", icon: Ic.Repeat, on: ["menu"] },
+  { href: "/auto", label: "قواعد خودکار جیب‌ها", icon: Ic.Repeat, on: ["menu"] },
   { href: "/verify", label: "احراز هویت", icon: Ic.Shield, on: ["menu", "profile"] },
   { href: "/settings", label: "حساب‌های بانکی و تنظیمات", icon: Ic.Gear, on: ["menu", "profile"] },
   { href: "/pockets", label: "جیب‌ها", icon: Ic.Pockets, on: ["profile"] },

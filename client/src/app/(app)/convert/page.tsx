@@ -5,12 +5,13 @@ import { Blocker } from "@/features/operations/Blocker";
 import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { HoldingSelect } from "@/features/wallet/HoldingSelect";
-import { fa, parseAmount, rial } from "@/lib/format";
+import { demoMinor, demoNumber } from "@/lib/demo-amount";
+import { fa, rial } from "@/lib/format";
 import { CONVERT_FEE_PCT, asset } from "@/lib/seed";
-import { check, problemOf, useWallet } from "@/lib/store";
+import { check, problemOf, useDemoStore } from "@/lib/store";
 
 export default function Convert() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const list = w.state.holdings.filter((h) => asset(h.assetId).kind !== "qatreh");
   const [hid, setHid] = useState(
@@ -21,7 +22,7 @@ export default function Convert() {
   const a = h ? asset(h.assetId) : asset("rial");
   const toId = a.rules.convertTo[0];
   const to = toId ? asset(toId) : null;
-  const n = parseAmount(v);
+  const n = demoNumber(v, a.decimals);
   const problem = problemOf(check(w.state, { op: "convert", holding: h }));
 
   const gross = n * a.priceRial;
@@ -55,7 +56,7 @@ export default function Convert() {
                   onChange={setV}
                   unit={a.unit}
                   decimals={a.decimals}
-                  quick={[{ label: "همه", v: h?.amount ?? 0 }]}
+                  quick={[{ label: "همه", v: demoMinor(h?.amount ?? 0, a.decimals) }]}
                 />
               </Field>
               <Button

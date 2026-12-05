@@ -3,14 +3,15 @@ import { useState } from "react";
 import { AmountInput, Button, Card } from "@/components/ui";
 import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
-import { parseAmount, rial } from "@/lib/format";
-import { check, problemOf, useWallet } from "@/lib/store";
+import { demoNumber } from "@/lib/demo-amount";
+import { rial } from "@/lib/format";
+import { check, problemOf, useDemoStore } from "@/lib/store";
 
 export default function Topup() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const [v, setV] = useState("");
-  const n = parseAmount(v);
+  const n = demoNumber(v);
   const c = check(w.state, { op: "topup", amountRial: n });
   const problem = problemOf(c);
   const submit = (key: string) => w.topup(key, n);
@@ -29,9 +30,9 @@ export default function Topup() {
               value={v}
               onChange={setV}
               quick={[
-                { label: "۵ میلیون", v: 5e6 },
-                { label: "۲۰ میلیون", v: 2e7 },
-                { label: "۵۰ میلیون", v: 5e7 },
+                { label: "۵ میلیون", v: "5000000" },
+                { label: "۲۰ میلیون", v: "20000000" },
+                { label: "۵۰ میلیون", v: "50000000" },
               ]}
             />
           </div>

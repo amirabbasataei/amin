@@ -1,16 +1,16 @@
 "use client";
 import { Page, Pill } from "@/components/ui";
+import { kycBadge } from "@/features/kyc/levels";
 import { AccountLinks } from "@/features/shell/AccountLinks";
-import { LIMITS } from "@/lib/seed";
-import { useWallet } from "@/lib/store";
+import { displayName, useSession } from "@/features/shell/session";
 
 export default function Profile() {
-  const { state } = useWallet();
+  const { me } = useSession();
   return (
     <Page>
-      <h1 className="text-[28px] font-extrabold">{state.userName}</h1>
+      <h1 className="text-[28px] font-extrabold">{displayName(me)}</h1>
       <p className="mb-6 mt-1">
-        <Pill>سطح {LIMITS[state.kyc].label}</Pill>
+        <Pill>{kycBadge(me.kycLevel)}</Pill>
       </p>
       <AccountLinks surface="profile" roomy signOutTone="muted" />
     </Page>

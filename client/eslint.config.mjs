@@ -49,6 +49,30 @@ export default defineConfig([
   },
   { files: ["*.config.{js,mjs,ts}"], rules: { "import/no-anonymous-default-export": "off" } },
 
+  // Nothing is stored in the browser (Phase 12): the session is an HttpOnly cookie and server data lives in
+  // memory. `lib/legacy-storage.ts` only removes what earlier builds left behind.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...["localStorage", "sessionStorage", "indexedDB"].map((name) => ({
+          name,
+          message: "The client stores nothing in the browser (client/CLAUDE.md).",
+        })),
+      ],
+      "no-restricted-properties": [
+        "error",
+        ...["localStorage", "sessionStorage", "indexedDB"].map((property) => ({
+          object: "window",
+          property,
+          message: "The client stores nothing in the browser (client/CLAUDE.md).",
+        })),
+      ],
+    },
+  },
+
   // Boundaries (DEVELOPMENT_PLAN.md Phase 2).
   {
     files: ["src/app/**/*.{ts,tsx}"],

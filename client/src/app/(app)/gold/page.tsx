@@ -13,9 +13,10 @@ import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { fa, faDigits, parseAmount, rial } from "@/lib/format";
+import { demoNumber } from "@/lib/demo-amount";
+import { fa, faDigits, rial } from "@/lib/format";
 import { asset } from "@/lib/seed";
-import { check, problemOf, roundUpOf, useWallet } from "@/lib/store";
+import { check, problemOf, roundUpOf, useDemoStore } from "@/lib/store";
 
 type Mode = "buy" | "sell";
 const MODES = [
@@ -24,13 +25,13 @@ const MODES = [
 ] as const;
 
 export default function Gold() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation({ quoteSeconds: 60 });
   const g = asset("gold");
   const [mode, setMode] = useState<Mode>("buy");
   const [source, setSource] = useDefaultSource();
   const [v, setV] = useState("");
-  const n = parseAmount(v);
+  const n = demoNumber(v, mode === "buy" ? 0 : 3);
   const free =
     w.state.holdings.find((h) => h.assetId === "gold" && h.state === "free")?.amount ?? 0;
   const h = w.state.holdings.find((x) => x.id === source);

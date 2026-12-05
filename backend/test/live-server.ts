@@ -1,6 +1,7 @@
 ﻿import "reflect-metadata";
 import { appendFileSync } from "node:fs";
 import { Pool } from "pg";
+import { seedReference } from "../src/reference/seed-reference";
 import { createTestApp } from "./app.e2e";
 import { resetTestSchema, testDatabaseUrl, type PoolLike } from "./db";
 
@@ -19,9 +20,12 @@ async function main() {
   const smsLog = process.env.LIVE_SMS_LOG;
   if (!smsLog) throw new Error("LIVE_SMS_LOG is not set");
   await resetTestSchema(url);
+  const pool = new Pool({ connectionString: url });
+  // Assets, limits and system pockets, so the wallet and KYC screens answer as a seeded environment does.
+  await seedReference(pool);
 
   const t = await createTestApp("public", {
-    db: new Pool({ connectionString: url }) as unknown as PoolLike,
+    db: pool as unknown as PoolLike,
     realClock: true,
     env: { LOG_LEVEL: "error" },
   });

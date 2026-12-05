@@ -2,28 +2,38 @@
 import { useEffect, useRef, useState } from "react";
 import * as Ic from "@/components/Icons";
 import { Pill } from "@/components/ui";
-import { LIMITS } from "@/lib/seed";
-import { useWallet } from "@/lib/store";
+import { kycBadge } from "@/features/kyc/levels";
 import { AccountLinks } from "./AccountLinks";
+import { displayName, useSession } from "./session";
 
-export const Avatar = ({ name, size = 34 }: { name: string; size?: number }) => (
+/** The first letter of the verified name; a customer without one gets the app's letter. */
+export const Avatar = ({
+  name,
+  named,
+  size = 34,
+}: {
+  name: string;
+  named: boolean;
+  size?: number;
+}) => (
   <span
+    aria-hidden
     className="grid shrink-0 place-items-center rounded-full bg-firoozeh font-black text-white"
     style={{ width: size, height: size, fontSize: size * 0.45 }}
   >
-    {name.trim()[0]}
+    {named ? name.trim()[0] : "ا"}
   </span>
 );
 
 export function MenuList({ onPick }: { onPick: () => void }) {
-  const { state } = useWallet();
+  const { me } = useSession();
   return (
     <>
       <div className="mb-2 flex items-center gap-3 border-b border-line px-2 pb-3">
-        <Avatar name={state.userName} size={44} />
+        <Avatar name={displayName(me)} named={!!me.fullName} size={44} />
         <div>
-          <b className="block">{state.userName}</b>
-          <Pill>سطح {LIMITS[state.kyc].label}</Pill>
+          <b className="block">{displayName(me)}</b>
+          <Pill tone={me.kycLevel > 0 ? "info" : "warn"}>{kycBadge(me.kycLevel)}</Pill>
         </div>
       </div>
       <AccountLinks surface="menu" onPick={onPick} />
@@ -33,7 +43,7 @@ export function MenuList({ onPick }: { onPick: () => void }) {
 
 /** دکمه‌ی حساب در سربرگ: نام کاربر و فلش نشان می‌دهد که منو باز می‌شود */
 export default function AccountMenu({ onBlue }: { onBlue: boolean }) {
-  const { state } = useWallet();
+  const { me } = useSession();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -60,8 +70,8 @@ export default function AccountMenu({ onBlue }: { onBlue: boolean }) {
         onClick={() => setOpen(!open)}
         className={`press flex items-center gap-2 rounded-full py-1 pe-3 ps-1 ${onBlue ? "bg-white/15 hover:bg-white/25" : "bg-lapis-soft hover:bg-line"}`}
       >
-        <Avatar name={state.userName} />
-        <span className="max-w-28 truncate text-sm font-bold">{state.userName}</span>
+        <Avatar name={displayName(me)} named={!!me.fullName} />
+        <span className="max-w-28 truncate text-sm font-bold">{displayName(me)}</span>
         <Ic.Back
           width={15}
           height={15}

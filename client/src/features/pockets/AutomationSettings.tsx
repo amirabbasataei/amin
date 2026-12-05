@@ -12,10 +12,11 @@ import {
   Select,
   Switch,
 } from "@/components/ui";
-import { date, fa, parseAmount, rial } from "@/lib/format";
+import { demoNumber } from "@/lib/demo-amount";
+import { date, fa, rial } from "@/lib/format";
 import { PLANS } from "@/lib/seed";
 import { newIdempotencyKey } from "@/lib/idempotency";
-import { useWallet } from "@/lib/store";
+import { useDemoStore } from "@/lib/store";
 import { usePocketName } from "@/features/wallet/selectors";
 
 const steps = [
@@ -27,7 +28,7 @@ const steps = [
 const pillAction = "press rounded-full px-4 py-1.5 font-semibold";
 
 export default function AutomationSettings() {
-  const w = useWallet();
+  const w = useDemoStore();
   const s = w.state;
   const pName = usePocketName();
   const targets = s.pockets.filter((p) => p.type === "goal");
@@ -183,9 +184,7 @@ export default function AutomationSettings() {
                     className={`${pillAction} bg-sheet text-muted`}
                     onClick={() => {
                       const r = w.runSchedule(x.id);
-                      setMsg(
-                        r.ok ? `«${x.title}» انجام شد.` : "موجودی کافی نبود؛ اعلان فرستاده شد.",
-                      );
+                      setMsg(r.ok ? `«${x.title}» انجام شد.` : "موجودی کافی نبود.");
                     }}
                   >
                     اجرای نمونه
@@ -237,7 +236,7 @@ export default function AutomationSettings() {
             <div className="flex gap-2">
               <Button
                 className="flex-1"
-                disabled={parseAmount(amount) <= 0}
+                disabled={demoNumber(amount) <= 0}
                 onClick={() => {
                   w.addSchedule({
                     kind: adding,
@@ -245,7 +244,7 @@ export default function AutomationSettings() {
                       adding === "pocket"
                         ? `واریز به ${pName(dest)}`
                         : `پرداخت به ${PLANS.find((p) => p.id === plan)?.name}`,
-                    amount: parseAmount(amount),
+                    amount: demoNumber(amount),
                     every,
                     pocketId: adding === "pocket" ? dest : undefined,
                     planId: adding === "payment" ? plan : undefined,

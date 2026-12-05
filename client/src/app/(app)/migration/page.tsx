@@ -1,5 +1,4 @@
 "use client";
-import { useState } from "react";
 import {
   Banner,
   Button,
@@ -11,7 +10,7 @@ import {
   Section,
 } from "@/components/ui";
 import * as Ic from "@/components/Icons";
-import { useWallet } from "@/lib/store";
+import { useDemoStore } from "@/lib/store";
 import { date, faDigits } from "@/lib/format";
 import type { MigrationStage } from "@/lib/types";
 
@@ -31,8 +30,7 @@ const compare = [
 ];
 
 export default function Migration() {
-  const { state, setMigration, addDispute } = useWallet();
-  const [sent, setSent] = useState(false);
+  const { state, setMigration } = useDemoStore();
   const m = state.migration;
   const idx = steps.findIndex((x) => x.s === (m === "rolledback" ? "moving" : m));
   const when = new Date(Date.now() + 9 * 864e5).toISOString();
@@ -179,19 +177,6 @@ export default function Migration() {
               <Button variant="ghost" onClick={() => window.print()}>
                 دانلود رسید
               </Button>
-              {sent ? (
-                <span className="self-center text-sm text-good">اختلاف شما ثبت شد.</span>
-              ) : (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    addDispute("اختلاف در گزارش انتقال امیان");
-                    setSent(true);
-                  }}
-                >
-                  اعلام اختلاف
-                </Button>
-              )}
             </div>
           </Card>
         </Section>

@@ -1,97 +1,32 @@
 "use client";
-import { useState } from "react";
-import {
-  Button,
-  Field,
-  KeyValueList,
-  ListRow,
-  Page,
-  PageHead,
-  Pill,
-  Section,
-  TextInput,
-} from "@/components/ui";
-import { LIMITS } from "@/lib/seed";
-import { useWallet } from "@/lib/store";
-
-const products = [
-  { n: "امیان", r: "سرمایه‌گذار" },
-  { n: "کریمان", r: "نیکوکار" },
-];
+import { Button, KeyValueList, Page, PageHead, Section } from "@/components/ui";
+import { Passkeys } from "@/features/auth/Passkeys";
+import { BankAccounts } from "@/features/banking/BankAccounts";
+import { kycLabel } from "@/features/kyc/levels";
+import { useSession } from "@/features/shell/session";
+import { faDigits } from "@/lib/format";
 
 export default function Settings() {
-  const { state, verifyBank, addBank, signOut } = useWallet();
-  const [bank, setBank] = useState("");
-  const [iban, setIban] = useState("");
+  const { me, signOut, signingOut } = useSession();
   return (
     <Page>
       <PageHead title="تنظیمات" back="/home" />
-      <Section title="هویت یکپارچه">
+      <Section title="هویت">
         <KeyValueList
           rows={[
-            { k: "نام", v: state.userName },
-            { k: "شناسه‌ی امین", v: <span dir="ltr">{state.userId}</span> },
-            { k: "سطح احراز", v: LIMITS[state.kyc].label },
+            { k: "نام", v: me.fullName ?? "هنوز تأیید نشده" },
+            { k: "موبایل", v: <bdi dir="ltr">{faDigits(me.phone.replace(/^\+98/, "0"))}</bdi> },
+            { k: "سطح احراز", v: kycLabel(me.kycLevel) },
           ]}
         />
       </Section>
-      <Section title="محصولات متصل">
-        {products.map((p) => (
-          <ListRow key={p.n} className="flex items-center justify-between">
-            <span>
-              <b>{p.n}</b>
-              <span className="ms-2 text-sm text-muted">نقش: {p.r}</span>
-            </span>
-            <Pill tone="good">متصل</Pill>
-          </ListRow>
-        ))}
-      </Section>
       <Section title="حساب‌های بانکی">
-        {state.banks.map((b) => (
-          <ListRow key={b.id} className="flex items-center justify-between gap-3">
-            <span className="min-w-0">
-              <b className="block">{b.bank}</b>
-              <span className="block truncate text-[13px] text-muted" dir="ltr">
-                {b.iban}
-              </span>
-            </span>
-            {b.verified ? (
-              <Pill tone="good">تأییدشده</Pill>
-            ) : (
-              <Button variant="ghost" onClick={() => verifyBank(b.id)}>
-                تأیید حساب
-              </Button>
-            )}
-          </ListRow>
-        ))}
-        <form
-          className="mt-4 border-t border-line pt-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (bank && iban) {
-              addBank(bank, iban);
-              setBank("");
-              setIban("");
-            }
-          }}
-        >
-          <Field label="نام بانک">
-            <TextInput value={bank} onChange={(e) => setBank(e.target.value)} />
-          </Field>
-          <Field label="شماره‌ی شبا" hint="حساب باید به نام خودتان باشد.">
-            <TextInput
-              dir="ltr"
-              placeholder="IR"
-              value={iban}
-              onChange={(e) => setIban(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" variant="ghost" disabled={!bank || !iban}>
-            افزودن حساب
-          </Button>
-        </form>
+        <BankAccounts verified={me.kycLevel > 0} />
       </Section>
-      <Button variant="ghost" onClick={signOut}>
+      <Section title="ورود با اثرانگشت یا چهره">
+        <Passkeys />
+      </Section>
+      <Button variant="ghost" disabled={signingOut} onClick={signOut}>
         خروج از حساب
       </Button>
     </Page>

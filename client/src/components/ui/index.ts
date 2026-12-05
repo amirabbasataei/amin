@@ -11,6 +11,7 @@ export { Empty, Page, PageHead, Section } from "./Layout";
 export { KeyValueList, ListRow, type KeyValue } from "./List";
 export { ProgressBar } from "./ProgressBar";
 export { SegmentedControl, SegmentedPanel } from "./SegmentedControl";
+export { Spinner } from "./Spinner";
 export { Success } from "./Success";
 export { SwatchPicker } from "./SwatchPicker";
 export { Switch } from "./Switch";

@@ -7,9 +7,10 @@ import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { fa, parseAmount, rial } from "@/lib/format";
+import { demoMinor, demoNumber } from "@/lib/demo-amount";
+import { fa, rial } from "@/lib/format";
 import { CONVERT_FEE_PCT, asset } from "@/lib/seed";
-import { ASSETS, check, problemOf, useWallet } from "@/lib/store";
+import { ASSETS, check, problemOf, useDemoStore } from "@/lib/store";
 import { useQueryParam } from "@/lib/use-query-param";
 
 type Mode = "buy" | "sell" | "convert";
@@ -27,7 +28,7 @@ const subs: Record<Mode, string> = {
 export default function Trade() {
   const { id } = useParams<{ id: AssetKey }>();
   const mode = (useQueryParam("mode") ?? "buy") as Mode;
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const label = ASSET_GROUPS.find((g) => g.key === id)?.label ?? "";
   const ofKind = ASSETS.filter((a) => a.kind === id && a.status === "live");
@@ -39,7 +40,6 @@ export default function Trade() {
   const [pickedTo, setTo] = useState("");
   // The chosen target is kept only while the selected asset can still convert to it.
   const to = targets.some((x) => x.id === pickedTo) ? pickedTo : (targets[0]?.id ?? "");
-  const n = parseAmount(v);
 
   const buying = mode === "buy";
   const fromHolding =
@@ -49,6 +49,7 @@ export default function Trade() {
           (h) => h.pocketId === "main" && h.assetId === coin && h.state === "free",
         );
   const fromAsset = buying || id === "rial" ? asset("rial") : a;
+  const n = demoNumber(v, fromAsset.decimals);
   const toAsset = buying ? a : mode === "sell" ? asset("rial") : asset(to || "rial");
   const gross = n * fromAsset.priceRial;
   const fee = Math.round((gross * CONVERT_FEE_PCT) / 100);
@@ -108,7 +109,9 @@ export default function Trade() {
               onChange={setV}
               unit={fromAsset.unit}
               decimals={fromAsset.decimals}
-              quick={avail > 0 ? [{ label: "همه", v: avail }] : undefined}
+              quick={
+                avail > 0 ? [{ label: "همه", v: demoMinor(avail, fromAsset.decimals) }] : undefined
+              }
             />
           </div>
           <p className="mb-4 text-center text-sm text-muted">

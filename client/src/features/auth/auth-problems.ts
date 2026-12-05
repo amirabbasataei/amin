@@ -1,28 +1,12 @@
+import { isProblemLike, problemText, waitText } from "@/features/errors/problem-text";
 import { fa } from "@/lib/format";
 import { PasskeyCeremonyError } from "./passkey";
 
 /**
  * Short Persian copy for sign-in and step-up failures. The money flows use the three-part messages of
  * `features/operations/problem-messages.ts`; nothing here concerns a balance, so one sentence is enough.
- * This is the only place where these error codes become text.
+ * Anything that is not about signing in falls back to `features/errors/problem-text.ts`.
  */
-interface ApiProblemLike {
-  code: string;
-  params?: Record<string, unknown>;
-}
-
-const isProblem = (e: unknown): e is ApiProblemLike =>
-  typeof e === "object" &&
-  e !== null &&
-  typeof (e as { code?: unknown }).code === "string" &&
-  !(e instanceof PasskeyCeremonyError);
-
-const wait = (params: ApiProblemLike["params"]): string => {
-  const s = Number(params?.retryAfterSeconds);
-  if (!Number.isFinite(s) || s <= 0) return "کمی بعد";
-  return s >= 90 ? `${fa(Math.ceil(s / 60))} دقیقه‌ی دیگر` : `${fa(Math.ceil(s))} ثانیه‌ی دیگر`;
-};
-
 export function authProblemText(error: unknown): string {
   if (error instanceof PasskeyCeremonyError) {
     switch (error.kind) {
@@ -36,7 +20,7 @@ export function authProblemText(error: unknown): string {
         return "اثرانگشت یا چهره در دسترس نیست. با کد پیامکی ادامه دهید.";
     }
   }
-  if (isProblem(error)) {
+  if (isProblemLike(error)) {
     switch (error.code) {
       case "OTP_INVALID": {
         const left = Number(error.params?.attemptsLeft);
@@ -45,18 +29,14 @@ export function authProblemText(error: unknown): string {
           : "کد درست نیست یا منقضی شده. کد تازه بگیرید.";
       }
       case "OTP_LOCKED":
-        return `چند بار کد اشتباه وارد شد. ${wait(error.params)} دوباره امتحان کنید.`;
-      case "RATE_LIMITED":
-        return `درخواست‌ها زیاد بود. ${wait(error.params)} دوباره امتحان کنید.`;
+        return `چند بار کد اشتباه وارد شد. ${waitText(error.params)} دوباره امتحان کنید.`;
       case "SMS_UNAVAILABLE":
         return "پیامک فرستاده نشد. کمی بعد دوباره امتحان کنید.";
       case "PASSKEY_INVALID":
         return "اثرانگشت یا چهره تأیید نشد. دوباره امتحان کنید یا کد پیامکی بگیرید.";
       case "PASSKEY_LIMIT":
         return "تعداد دستگاه‌های ثبت‌شده به سقف رسیده. یکی را حذف کنید.";
-      case "ACCOUNT_SUSPENDED":
-        return "این حساب فعال نیست. با پشتیبانی تماس بگیرید.";
     }
   }
-  return "انجام نشد. دوباره امتحان کنید.";
+  return problemText(error);
 }

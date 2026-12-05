@@ -6,9 +6,10 @@ import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { fa, parseAmount, rial } from "@/lib/format";
+import { demoMinor, demoNumber } from "@/lib/demo-amount";
+import { fa, rial } from "@/lib/format";
 import { CONVERT_FEE_PCT, asset } from "@/lib/seed";
-import { check, lockedUntilOf, problemOf, useWallet } from "@/lib/store";
+import { check, lockedUntilOf, problemOf, useDemoStore } from "@/lib/store";
 import { useQueryParam } from "@/lib/use-query-param";
 
 const FUND_OF_POCKET: Record<string, string> = {
@@ -20,7 +21,7 @@ const FUND_OF_POCKET: Record<string, string> = {
 export default function PocketMove() {
   const { id } = useParams<{ id: string }>();
   const mode = useQueryParam("mode") === "out" ? "out" : "in";
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const [source, setSource] = useDefaultSource();
   const [v, setV] = useState("");
@@ -39,7 +40,7 @@ export default function PocketMove() {
   );
   const fundId = fundHolding?.assetId ?? FUND_OF_POCKET[p.id];
   const fundAsset = fundId ? asset(fundId) : null;
-  const n = parseAmount(v);
+  const n = demoNumber(v);
   const title = `${mode === "in" ? "واریز به" : "برداشت از"} ${p.name}`;
   const lockedUntil = mode === "out" ? lockedUntilOf(w.state, p.id) : undefined;
 
@@ -96,7 +97,7 @@ export default function PocketMove() {
             onChange={setV}
             unit={unit}
             decimals={0}
-            quick={avail > 0 ? [{ label: "همه", v: avail }] : undefined}
+            quick={avail > 0 ? [{ label: "همه", v: demoMinor(avail) }] : undefined}
           />
           <p className="mb-4 text-center text-sm text-muted">
             قابل استفاده: {fa(avail)} {unit}

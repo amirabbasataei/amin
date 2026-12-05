@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import type { KifName, Outcome } from "./harness";
+import { nextCode, SMS_LOG } from "./sms-log";
 
 /**
  * Passkeys end to end (Phase 9): the real `features/auth/passkey.ts`, the real `@simplewebauthn/browser`,
@@ -15,7 +15,6 @@ import type { KifName, Outcome } from "./harness";
  */
 const API = process.env.LIVE_API_URL ?? "http://localhost:4000";
 const ORIGIN = "http://localhost:3100";
-const SMS_LOG = process.env.LIVE_SMS_LOG;
 
 const phone = `0912${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
 const e164 = `+98${phone.slice(1)}`;
@@ -26,16 +25,7 @@ let cdp: CDPSession;
 let authenticatorId: string;
 
 /** The latest code sent to the test number (waits for the line to appear). */
-async function lastCode(): Promise<string> {
-  for (let i = 0; i < 50; i++) {
-    const log = SMS_LOG ? readFileSync(SMS_LOG, "utf8") : "";
-    const hits = [...log.matchAll(new RegExp(`one-time code for \\${e164}: (\\d{6})`, "g"))];
-    const last = hits.at(-1)?.[1];
-    if (last) return last;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`no one-time code for ${e164} in ${SMS_LOG ?? "(LIVE_SMS_LOG is not set)"}`);
-}
+const lastCode = () => nextCode(e164);
 
 const call = (name: KifName, ...args: unknown[]): Promise<Outcome> =>
   page.evaluate(

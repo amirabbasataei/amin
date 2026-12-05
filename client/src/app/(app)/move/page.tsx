@@ -6,12 +6,13 @@ import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { HoldingSelect } from "@/features/wallet/HoldingSelect";
 import { STATE_LABEL, usePocketName } from "@/features/wallet/selectors";
-import { date, fa, parseAmount } from "@/lib/format";
+import { demoMinor, demoNumber } from "@/lib/demo-amount";
+import { date, fa } from "@/lib/format";
 import { asset } from "@/lib/seed";
-import { check, problemOf, useWallet } from "@/lib/store";
+import { check, problemOf, useDemoStore } from "@/lib/store";
 
 export default function Move() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const pName = usePocketName();
   const [hid, setHid] = useState(w.state.holdings[0]?.id ?? "");
@@ -19,7 +20,7 @@ export default function Move() {
   const [v, setV] = useState("");
   const h = w.state.holdings.find((x) => x.id === hid);
   const a = h ? asset(h.assetId) : asset("rial");
-  const n = parseAmount(v);
+  const n = demoNumber(v, a.decimals);
   const targets = w.state.pockets.filter(
     (p) => p.id !== h?.pocketId && (p.type === "goal" || p.id === "main"),
   );
@@ -68,7 +69,7 @@ export default function Move() {
                   onChange={setV}
                   unit={a.unit}
                   decimals={a.decimals}
-                  quick={[{ label: "همه", v: avail }]}
+                  quick={[{ label: "همه", v: demoMinor(avail, a.decimals) }]}
                 />
               </Field>
               {h?.state === "locked" && h.unlockAt && (

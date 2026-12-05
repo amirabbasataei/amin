@@ -1,13 +1,16 @@
 /**
  * CSV helpers. Every field is quoted, quotes are doubled, and values that a spreadsheet could
  * interpret as a formula (leading = + - @ tab or CR) are prefixed with an apostrophe.
- * Numbers produced by the app (e.g. "-50000") are passed as numbers and kept as they are.
+ * A plain decimal number (amounts arrive as strings, e.g. "-50000") cannot be a formula and is kept as is.
  */
 const FORMULA = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 
 export function csvField(value: string | number): string {
   const text =
-    typeof value === "number" ? String(value) : FORMULA.test(value) ? `'${value}` : value;
+    typeof value === "number" || PLAIN_NUMBER.test(value) || !FORMULA.test(value)
+      ? String(value)
+      : `'${value}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 

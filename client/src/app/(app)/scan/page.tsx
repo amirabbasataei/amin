@@ -5,17 +5,18 @@ import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { parseAmount, rial } from "@/lib/format";
+import { demoNumber } from "@/lib/demo-amount";
+import { rial } from "@/lib/format";
 import { MERCHANTS } from "@/lib/seed";
-import { check, problemOf, roundUpOf, useWallet } from "@/lib/store";
+import { check, problemOf, roundUpOf, useDemoStore } from "@/lib/store";
 
 export default function Scan() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const [merchant, setMerchant] = useState<string | null>(null);
   const [v, setV] = useState("");
   const [source, setSource] = useDefaultSource();
-  const n = parseAmount(v);
+  const n = demoNumber(v);
   const h = w.state.holdings.find((x) => x.id === source);
   const m = MERCHANTS.find((x) => x.id === merchant);
   const gate = check(w.state, { op: "pay" });

@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import * as Ic from "@/components/Icons";
-import { useWallet } from "@/lib/store";
 import { accountNav, type AccountSurface } from "@/lib/nav";
+import { useSession } from "./session";
 
 /** Account links plus sign-out; shared by the header menu, the mobile sheet and the profile page. */
 export function AccountLinks({
@@ -16,7 +16,7 @@ export function AccountLinks({
   roomy?: boolean;
   signOutTone?: "bad" | "muted";
 }) {
-  const { signOut } = useWallet();
+  const { signOut, signingOut } = useSession();
   const pad = roomy ? "py-3.5" : "py-3";
   return (
     <ul className="stagger">
@@ -35,6 +35,7 @@ export function AccountLinks({
       <li>
         <button
           type="button"
+          disabled={signingOut}
           onClick={() => {
             onPick?.();
             signOut();

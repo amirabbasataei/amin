@@ -15,10 +15,10 @@ import {
 } from "@/components/Art3D";
 import * as Ic from "@/components/Icons";
 import { ProgressBar } from "@/components/ui";
-import { date, fa } from "@/lib/format";
+import type { Holding, Pocket } from "@/lib/api/types";
+import { formatAmount, formatJalali, PLACEHOLDER } from "@/lib/format";
+import { percentOf } from "@/lib/money";
 import { POCKET_COLORS } from "@/lib/pocket-colors";
-import { valueOf, useWallet } from "@/lib/store";
-import type { Holding, Pocket } from "@/lib/types";
 
 function KarimanIcon(p: React.SVGProps<SVGSVGElement>) {
   return (
@@ -179,43 +179,52 @@ export function CardFace({
   );
 }
 
-export function pocketInfo(p: Pocket, holdings: Holding[]) {
-  const locked = !!p.lockedUntil && new Date(p.lockedUntil).getTime() > Date.now();
-  const hs = holdings.filter((h) => h.pocketId === p.id);
-  const v = hs.reduce((a, h) => a + valueOf(h), 0);
-  const note = locked
-    ? `قفل تا ${date(p.lockedUntil!)}`
-    : p.id === "qatreh"
+/** The pocket's rial value as the server computed it, ready to show. */
+export const pocketValue = (p: Pocket): string =>
+  p.valueMinor === null ? PLACEHOLDER : formatAmount(p.valueMinor, 0);
+
+/** What a pocket card says about itself; the lock and the value come from the server. */
+export function pocketInfo(p: Pocket, holdings: readonly Holding[]) {
+  const locked = p.lockedUntil !== null;
+  const mine = holdings.filter((h) => h.pocketId === p.id);
+  const note = p.lockedUntil
+    ? `قفل تا ${formatJalali(p.lockedUntil)}`
+    : p.code === "qatreh"
       ? "جزو موجودی حساب نمی‌شود"
-      : hs.some((h) => h.state === "locked")
-        ? "بخشی از آن قفل است"
-        : hs.some((h) => h.state === "blocked")
-          ? "بخشی از آن مسدود است"
-          : hs.length
-            ? "آزاد"
-            : "خالی";
-  return { v, note, locked, goalPct: !locked && p.goalRial ? (v / p.goalRial) * 100 : undefined };
+      : !p.complete
+        ? "بخشی از آن هنوز قیمت ندارد"
+        : mine.some((h) => h.state === "locked")
+          ? "بخشی از آن قفل است"
+          : mine.some((h) => h.state === "blocked")
+            ? "بخشی از آن مسدود است"
+            : mine.length
+              ? "آزاد"
+              : "خالی";
+  const goalPct =
+    !locked && p.goalMinor && p.valueMinor ? percentOf(p.valueMinor, p.goalMinor) : undefined;
+  return { note, locked, goalPct };
 }
 
 export default function PocketCard({
   p,
+  holdings,
   className = "",
   md = false,
 }: {
   p: Pocket;
+  holdings: readonly Holding[];
   className?: string;
   md?: boolean;
 }) {
-  const { state } = useWallet();
-  const { v, note, goalPct, locked } = pocketInfo(p, state.holdings);
+  const { note, goalPct, locked } = pocketInfo(p, holdings);
   return (
     <Link href={`/pockets/${p.id}`} className={`block ${className}`} aria-label={p.name}>
       <CardFace
         name={p.name}
-        value={fa(v)}
+        value={pocketValue(p)}
         note={note}
-        color={p.color}
-        icon={p.icon}
+        color={p.color ?? "lapis"}
+        icon={p.icon ?? "gift"}
         goalPct={goalPct}
         locked={locked}
         md={md}

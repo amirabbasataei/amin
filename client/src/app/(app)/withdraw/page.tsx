@@ -6,19 +6,20 @@ import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { parseAmount, rial } from "@/lib/format";
+import { demoMinor, demoNumber } from "@/lib/demo-amount";
+import { rial } from "@/lib/format";
 import { LIMITS, WITHDRAW_FEE } from "@/lib/seed";
-import { check, problemOf, useWallet } from "@/lib/store";
+import { check, problemOf, useDemoStore } from "@/lib/store";
 
 export default function Withdraw() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const [source, setSource] = useDefaultSource();
   const [bank, setBank] = useState(
     w.state.banks.find((b) => b.verified)?.id ?? w.state.banks[0]?.id ?? "",
   );
   const [v, setV] = useState("");
-  const n = parseAmount(v);
+  const n = demoNumber(v);
   const h = w.state.holdings.find((x) => x.id === source);
   const available = (h?.amount ?? 0) - WITHDRAW_FEE;
   const gate = check(w.state, { op: "withdraw" });
@@ -40,7 +41,9 @@ export default function Withdraw() {
             <AmountInput
               value={v}
               onChange={setV}
-              quick={available > 0 ? [{ label: "همه‌ی موجودی", v: available }] : undefined}
+              quick={
+                available > 0 ? [{ label: "همه‌ی موجودی", v: demoMinor(available) }] : undefined
+              }
             />
           </Field>
           <Field group label="برداشت از">

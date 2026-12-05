@@ -4,8 +4,8 @@ import { useEffect, useState, type ComponentType, type CSSProperties } from "rea
 import { Reveal, RotatingWord, Tiles, useInView } from "@/components/Brand";
 import * as Ic from "@/components/Icons";
 import Logo, { Mark } from "@/components/Logo";
+import { useMe } from "@/features/auth/hooks";
 import { fa } from "@/lib/format";
-import { useWallet } from "@/lib/store";
 import { useCountUp } from "@/lib/use-count-up";
 
 const orbit = ["پول نقد", "طلا", "سرمایه‌گذاری", "پس‌انداز", "نیکوکاری"];
@@ -93,7 +93,8 @@ function Before() {
 }
 
 export default function Landing() {
-  const { state } = useWallet();
+  // Only the wording of the buttons depends on it; a 401 just means "not signed in".
+  const signedIn = !!useMe({ refetchOnWindowFocus: false }).data;
   const [solid, setSolid] = useState(false);
   useEffect(() => {
     const f = () => setSolid(window.scrollY > 40);
@@ -101,8 +102,8 @@ export default function Landing() {
     window.addEventListener("scroll", f, { passive: true });
     return () => window.removeEventListener("scroll", f);
   }, []);
-  const cta = state.signedIn ? "/home" : "/login";
-  const ctaLabel = state.signedIn ? "ورود به امین" : "ساختن حساب";
+  const cta = signedIn ? "/home" : "/login";
+  const ctaLabel = signedIn ? "ورود به امین" : "ساختن حساب";
 
   return (
     <div className="overflow-x-clip">
@@ -117,7 +118,7 @@ export default function Landing() {
             href={cta}
             className={`press rounded-full px-5 py-2 text-sm font-bold ${solid ? "bg-lapis text-white" : "bg-white text-lapis-deep"}`}
           >
-            {state.signedIn ? "ورود به امین" : "ورود"}
+            {signedIn ? "ورود به امین" : "ورود"}
           </Link>
         </div>
       </header>

@@ -3,16 +3,80 @@ import {
   PLACEHOLDER,
   faDigits,
   formatAmount,
+  formatAmountInput,
   formatJalali,
+  formatTomanHint,
   isolateLtr,
   maskIban,
   maskLogin,
   maskNationalId,
   maskPhone,
+  minorToDecimalString,
+  parseAmountInput,
   stripBidi,
   toJalali,
   toLatinDigits,
 } from "./index";
+
+describe("parseAmountInput", () => {
+  it("reads Persian, Arabic and Latin digits with grouping into minor units", () => {
+    expect(parseAmountInput("۵٬۰۰۰٬۰۰۰")).toBe("5000000");
+    expect(parseAmountInput("٥,000 000")).toBe("5000000");
+    expect(parseAmountInput("007")).toBe("7");
+  });
+
+  it("scales by the asset's decimals and cuts extra fraction digits without rounding up", () => {
+    expect(parseAmountInput("۱٫۵", 2)).toBe("150");
+    expect(parseAmountInput("1.999", 2)).toBe("199");
+    expect(parseAmountInput("0.00000001", 8)).toBe("1");
+    expect(parseAmountInput(".5", 3)).toBe("500");
+    expect(parseAmountInput("1.", 3)).toBe("1000");
+  });
+
+  it("never reads a fraction as extra whole digits when the asset has no decimals", () => {
+    expect(parseAmountInput("1.5", 0)).toBe("1");
+  });
+
+  it("is exact far beyond what a float can hold", () => {
+    expect(parseAmountInput("123456789012345678.9", 1)).toBe("1234567890123456789");
+  });
+
+  it("is empty when nothing numeric is there, and ignores a sign", () => {
+    expect(parseAmountInput("")).toBe("");
+    expect(parseAmountInput("abc")).toBe("");
+    expect(parseAmountInput(".", 0)).toBe("");
+    expect(parseAmountInput("-5")).toBe("5");
+  });
+});
+
+describe("formatAmountInput", () => {
+  it("keeps what is half typed", () => {
+    expect(formatAmountInput("1234567")).toBe("۱٬۲۳۴٬۵۶۷");
+    expect(formatAmountInput("1.", 2)).toBe("۱٫");
+    expect(formatAmountInput("1.50", 2)).toBe("۱٫۵۰");
+    expect(formatAmountInput("", 2)).toBe("");
+  });
+});
+
+describe("minorToDecimalString", () => {
+  it("gives a plain Latin decimal", () => {
+    expect(minorToDecimalString("150", 2)).toBe("1.5");
+    expect(minorToDecimalString("-50000", 0)).toBe("-50000");
+    expect(minorToDecimalString("1", 8)).toBe("0.00000001");
+    expect(minorToDecimalString("1e3", 0)).toBe("");
+  });
+});
+
+describe("formatTomanHint", () => {
+  it("names the toman amount with the largest fitting unit", () => {
+    expect(formatTomanHint("5000000")).toBe("۵۰۰ هزار تومان");
+    expect(formatTomanHint("15000000")).toBe("۱٫۵ میلیون تومان");
+    expect(formatTomanHint("125000000000")).toBe("۱۲٫۵ میلیارد تومان");
+    expect(formatTomanHint("95")).toBe("۹٫۵ تومان");
+    expect(formatTomanHint("0")).toBe("");
+    expect(formatTomanHint("")).toBe("");
+  });
+});
 
 describe("faDigits", () => {
   it("turns Latin digits into Persian digits", () => {

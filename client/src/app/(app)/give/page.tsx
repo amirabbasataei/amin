@@ -10,14 +10,15 @@ import {
   RadioCards,
   Section,
 } from "@/components/ui";
-import { TxRow } from "@/features/activity/TxRow";
+import { DemoTxRow } from "@/features/operations/DemoTxRow";
 import { OperationFlow } from "@/features/operations/OperationFlow";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { fa, parseAmount, rial } from "@/lib/format";
+import { demoNumber } from "@/lib/demo-amount";
+import { fa, rial } from "@/lib/format";
 import { PLANS, asset } from "@/lib/seed";
-import { check, problemOf, useWallet } from "@/lib/store";
+import { check, problemOf, useDemoStore } from "@/lib/store";
 
 const impact: Record<string, { k: string; v: string }[]> = {
   school: [
@@ -38,7 +39,7 @@ const KINDS = [
 ] as const;
 
 export default function Give() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const [pid, setPid] = useState<string | null>(null);
   const [kind, setKind] = useState<"donate" | "waqf">("donate");
@@ -46,7 +47,7 @@ export default function Give() {
   const [v, setV] = useState("");
   const p = PLANS.find((x) => x.id === pid);
   const a = asset(kind === "waqf" ? "qtr-waqf" : "qtr-charity");
-  const n = parseAmount(v);
+  const n = demoNumber(v);
   const h = w.state.holdings.find((x) => x.id === source);
   const fee = Math.round((n * a.rules.feePct) / 100);
   const c = check(w.state, { op: "give", asset: a, amountRial: n, available: h?.amount ?? 0 });
@@ -93,7 +94,7 @@ export default function Give() {
             {history.length > 0 && (
               <Section title="سوابق کمک و وقف شما">
                 {history.map((t) => (
-                  <TxRow key={t.id} t={t} />
+                  <DemoTxRow key={t.id} t={t} />
                 ))}
               </Section>
             )}
@@ -112,8 +113,8 @@ export default function Give() {
                 value={v}
                 onChange={setV}
                 quick={[
-                  { label: "۱ میلیون", v: 1e6 },
-                  { label: "۵ میلیون", v: 5e6 },
+                  { label: "۱ میلیون", v: "1000000" },
+                  { label: "۵ میلیون", v: "5000000" },
                 ]}
               />
             </Field>

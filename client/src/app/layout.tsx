@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import "@fontsource-variable/estedad/index.css";
 import "./globals.css";
-import { WalletProvider } from "@/lib/store";
+import { Providers } from "@/features/shell/Providers";
 import { THEME_COLOR } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -21,7 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="fa" dir="rtl">
       <body className="min-h-dvh bg-paper font-sans text-[15.5px] leading-7 text-ink antialiased">
-        <WalletProvider>{children}</WalletProvider>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

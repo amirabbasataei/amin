@@ -24,5 +24,6 @@ Pages in `src/app/**` may not use a raw `<button>`, `<input>` or `<select>`: use
 | `ActionTile`                               | Icon + label action: `tile` (asset/pocket pages) or `round` (dark header). Link, button or locked.                                |
 | `Deck`                                     | Swipeable card rail (import from `@/components/ui/Deck`).                                                                         |
 | `Success`                                  | Animated success mark.                                                                                                            |
+| `Spinner`                                  | Waiting for the server (a read that has no data yet).                                                                             |
 
 Domain components (`SourcePicker`, `Invoice`, `Receipt`, `Blocker`, `TxRow`, cards) live in `src/features/*`.

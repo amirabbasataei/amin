@@ -19,10 +19,11 @@ import { problemMessage } from "@/features/operations/problem-messages";
 import { useOperation } from "@/features/operations/use-operation";
 import { SourcePicker } from "@/features/wallet/SourcePicker";
 import { useDefaultSource } from "@/features/wallet/use-default-source";
-import { fa, parseAmount } from "@/lib/format";
+import { demoNumber } from "@/lib/demo-amount";
+import { fa, formatAmount } from "@/lib/format";
 import { POCKET_COLORS } from "@/lib/pocket-colors";
 import { asset } from "@/lib/seed";
-import { check, problemOf, useWallet, type Result } from "@/lib/store";
+import { check, problemOf, useDemoStore, type Result } from "@/lib/store";
 
 type Tab = "send" | "redeem";
 const TABS = [
@@ -35,7 +36,7 @@ const KINDS = [
 ] as const;
 
 export default function Gift() {
-  const w = useWallet();
+  const w = useDemoStore();
   const op = useOperation();
   const [tab, setTab] = useState<Tab>("send");
   const [kind, setKind] = useState<"rial" | "gold">("rial");
@@ -48,7 +49,7 @@ export default function Gift() {
   const [redeem, setRedeem] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
   const a = asset(kind);
-  const n = parseAmount(v);
+  const n = demoNumber(v, a.decimals);
   const goldH = w.state.holdings.find((h) => h.assetId === "gold" && h.state === "free");
   const h = kind === "gold" ? goldH : w.state.holdings.find((x) => x.id === source);
   const c = check(w.state, {
@@ -116,7 +117,13 @@ export default function Gift() {
       )}
       form={() => (
         <>
-          <GiftCard value={v || "۰"} unit={a.unit} to={to} message={message} color={color} />
+          <GiftCard
+            value={v ? formatAmount(v, a.decimals) : "۰"}
+            unit={a.unit}
+            to={to}
+            message={message}
+            color={color}
+          />
           <Card className="mt-4">
             <ChipGroup
               label="نوع هدیه"
@@ -138,12 +145,12 @@ export default function Gift() {
                 quick={
                   kind === "rial"
                     ? [
-                        { label: "۵ میلیون", v: 5e6 },
-                        { label: "۲۰ میلیون", v: 2e7 },
+                        { label: "۵ میلیون", v: "5000000" },
+                        { label: "۲۰ میلیون", v: "20000000" },
                       ]
                     : [
-                        { label: "۰٫۱ گرم", v: 0.1 },
-                        { label: "۰٫۵ گرم", v: 0.5 },
+                        { label: "۰٫۱ گرم", v: "100" },
+                        { label: "۰٫۵ گرم", v: "500" },
                       ]
                 }
               />

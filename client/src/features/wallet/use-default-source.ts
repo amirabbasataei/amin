@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { sourcesOf, useWallet } from "@/lib/store";
+import { sourcesOf, useDemoStore } from "@/lib/store";
 import { useQueryParam } from "@/lib/use-query-param";
 
 /** منبع پیش‌فرض: اگر از پیشنهاد سود آمده باشد، موجودی قابل‌برداشت */
 export function useDefaultSource() {
-  const { state } = useWallet();
+  const { state } = useDemoStore();
   const from = useQueryParam("from");
   const [id, setId] = useState("");
   useEffect(() => {

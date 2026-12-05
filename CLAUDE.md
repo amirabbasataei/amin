@@ -41,7 +41,7 @@ client/              customer app (port 3100), workspace name "kif"
 admin/               staff panel (port 3200), workspace name "amin-admin"; talks only to the admin API listener (4001)
 backend/             API (public port 4000, admin port 4001), workspace name "amin-backend"
 packages/contracts/  generated OpenAPI docs + types (`npm run contracts`; commit the output, CI checks drift)
-packages/fa-kit/     Persian formatting (digits, amounts, Jalali dates, masks, bidi) + theme.css tokens; used by admin, formatting also by client
+packages/fa-kit/     Persian formatting (digits, amounts and amount input as minor-unit strings, Jalali dates, masks, bidi) + theme.css tokens; used by admin, formatting also by client
 ```
 
 Run a script in one workspace with `npm run <script> -w <name>`. Dependencies are pinned to exact versions (`.npmrc` has `save-exact=true`); Renovate proposes upgrades. There is a single root `package-lock.json`; never create per-workspace lockfiles.

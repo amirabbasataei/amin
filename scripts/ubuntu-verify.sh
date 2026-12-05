@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-11.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-12.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -732,6 +732,25 @@ n="$(ownersql "select count(*) from information_schema.columns where table_name=
 [ "$n" = 1 ] && ok "ledger_transactions has the ref column (migration 0008)" || bad "no ledger_transactions.ref column"
 n="$(ownersql "select count(*) from pockets p join owners o on o.id = p.owner_id where o.kind = 'user' and p.kind = 'system'")"
 [ "${n:-0}" -ge 6 ] 2>/dev/null && ok "default pockets are stored for customers ($n)" || bad "default pockets missing in the database"
+
+# ---- 10g. The customer app (built Next output) in a real browser against the live public API (Phase 12)
+step "10g. Customer app (next start on 3100) against the live API, in Chromium"
+# playwright.app.config.ts starts `next start` itself from the build of section 7 (NEXT_PUBLIC_API_URL points at
+# this server). The spec signs in with the code from server.log, checks the empty wallet and that the browser
+# keeps nothing but HttpOnly cookies, creates and locks a pocket (step-up), verifies identity and a bank account,
+# adds a passkey and signs in with it. It waits out two 60 s resend cooldowns.
+if ss -ltn "sport = :3100" 2>/dev/null | grep -q LISTEN; then
+  bad "port 3100 is still in use, so the customer-app browser check could not run"
+else
+  locked_before="$(ownersql "select count(*) from audit_log where action = 'pocket.locked'")"
+  LIVE_SMS_LOG="$LOG_DIR/server.log" \
+    check "customer app in a real browser (sign-in, empty wallet, HttpOnly cookie only, pocket, KYC, bank, step-up, passkey; about 3 min)" \
+    $NOENV bash -c "cd client && npx playwright test -c playwright.app.config.ts"
+  locked_after="$(ownersql "select count(*) from audit_log where action = 'pocket.locked'")"
+  [ "$((locked_after - locked_before))" = 1 ] 2>/dev/null && ok "the lock made in the browser reached the server exactly once" || bad "pocket.locked rows went $locked_before -> $locked_after (expected +1)"
+fi
+# The built client must not carry the demo's sign-in shortcuts or keep anything in web storage
+grep -rqF 'حساب قبلی دارم' client/.next/static 2>/dev/null && bad "the unproven legacy sign-in link is still in the client build" || ok "no unproven legacy sign-in link in the client build"
 
 kill "$SRV" 2>/dev/null
 for _ in $(seq 1 30); do kill -0 "$SRV" 2>/dev/null || break; sleep 0.5; done

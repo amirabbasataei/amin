@@ -1,14 +1,17 @@
 "use client";
 /**
- * لایه‌ی داده‌ی نسخه‌ی نمایشی: هسته‌ی امین را در مرورگر شبیه‌سازی می‌کند.
- * هر عملیات قبل از ثبت از check می‌گذرد و با کلید یکتا ثبت می‌شود تا تکراری نشود.
- * برای اتصال به بک‌اند، همین قرارداد WalletApi با فراخوانی HTTP جایگزین می‌شود.
+ * Temporary in-memory stand-in for the operations that are not on the API yet (DEVELOPMENT_PLAN.md
+ * Phase 12). Reading the customer's own wallet, pockets, activity, identity and banks is the API's job; only
+ * the screens listed in `features/shell/sample-data.ts` still use this, with sample data, and say so.
+ * Nothing is stored in the browser: a reload starts again from the sample. Each phase that connects a screen
+ * deletes its methods here, and Phase 29 deletes the file.
+ *
+ * @deprecated temp
  */
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -32,35 +35,17 @@ import type {
   Asset,
   BalanceState,
   Holding,
-  KycLevel,
   MigrationStage,
   Schedule,
   Tx,
   WalletState,
 } from "./types";
 
-const KEY = "kif-demo-state";
-
 const newRef = () =>
   `KF-${faDigits(Math.floor(1e6 + Math.random() * 9e6)).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))}`;
 const now = () => new Date().toISOString();
 
 export const valueOf = (h: Holding) => h.amount * asset(h.assetId).priceRial;
-
-export function totals(holdings: Holding[]) {
-  let total = 0,
-    withdrawable = 0,
-    giving = 0;
-  for (const h of holdings) {
-    const a = asset(h.assetId);
-    const v = valueOf(h);
-    if (a.countsInTotal) total += v;
-    else giving += v;
-    if (a.kind === "rial" && (h.state === "free" || h.state === "claimable"))
-      withdrawable += h.amount;
-  }
-  return { total, withdrawable, giving };
-}
 
 export const sourcesOf = (s: WalletState) =>
   s.holdings.filter(
@@ -224,14 +209,15 @@ function debit(list: Holding[], holdingId: string, amount: number): Holding[] {
     .filter((h) => h.amount > 1e-9);
 }
 
-export interface WalletApi {
+export interface DemoStore {
   state: WalletState;
-  ready: boolean;
-  signIn: (viaAmian?: boolean) => void;
-  signOut: () => void;
+  /** @deprecated temp: Phase 15 (top-up). */
   topup: (key: string, amount: number) => Result;
+  /** @deprecated temp: Phase 17 (withdrawals). */
   withdraw: (key: string, holdingId: string, amount: number, bankId: string) => Result;
+  /** @deprecated temp: Phase 16 (transfers). */
   move: (key: string, holdingId: string, toPocketId: string, amount: number) => Result;
+  /** @deprecated temp: Phase 16 (conversions). */
   convert: (
     key: string,
     holdingId: string,
@@ -239,9 +225,13 @@ export interface WalletApi {
     amount: number,
     toPocketId?: string,
   ) => Result;
+  /** @deprecated temp: Phase 20 (gold). */
   goldBuy: (key: string, holdingId: string, rialAmount: number) => Result;
+  /** @deprecated temp: Phase 20 (gold). */
   goldSell: (key: string, grams: number) => Result;
+  /** @deprecated temp: Phase 21 (investments). */
   invest: (key: string, projectId: string, rialAmount: number, holdingId: string) => Result;
+  /** @deprecated temp: Phase 22 (donations). */
   give: (
     key: string,
     planId: string,
@@ -249,28 +239,25 @@ export interface WalletApi {
     rialAmount: number,
     holdingId: string,
   ) => Result;
-  createPocket: (
-    name: string,
-    goal?: number,
-    color?: string,
-    icon?: string,
-    lockedUntil?: string,
-  ) => void;
-  setKyc: (k: KycLevel) => void;
-  verifyBank: (id: string) => void;
-  addBank: (bank: string, iban: string) => void;
+  /** @deprecated temp: Phase 28 (migration). */
   setMigration: (m: MigrationStage) => void;
-  markRead: () => void;
-  decide: (id: string, ok: boolean) => void;
+  /** @deprecated temp: Phase 25 (automations). */
   setRoundUp: (p: Partial<WalletState["roundUp"]>) => void;
+  /** @deprecated temp: Phase 25 (automations). */
   setSplit: (p: WalletState["split"]) => void;
+  /** @deprecated temp: Phase 21 (profits). */
   splitNow: (key: string, holdingId: string) => Result;
+  /** @deprecated temp: Phase 25 (automations). */
   addSchedule: (x: Omit<Schedule, "id" | "paused">) => void;
+  /** @deprecated temp: Phase 25 (automations). */
   toggleSchedule: (id: string) => void;
+  /** @deprecated temp: Phase 25 (automations). */
   removeSchedule: (id: string) => void;
+  /** @deprecated temp: Phase 25 (automations). */
   runSchedule: (id: string) => Result;
-  lockPocket: (id: string, until: string) => void;
+  /** @deprecated temp: Phase 23 (QR payments). */
   payQr: (key: string, merchantId: string, amount: number, holdingId: string) => Result;
+  /** @deprecated temp: Phase 23 (gifts). */
   sendGift: (
     key: string,
     g: {
@@ -282,44 +269,29 @@ export interface WalletApi {
       holdingId: string;
     },
   ) => Result;
+  /** @deprecated temp: Phase 23 (gifts). */
   redeemGift: (code: string) => Result;
-  addDispute: (subject: string) => void;
 }
 
-const Ctx = createContext<WalletApi | null>(null);
+const Ctx = createContext<DemoStore | null>(null);
 
-export function WalletProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<WalletState>(seedState);
-  const [ready, setReady] = useState(false);
+/** `initial` is for tests that need the sample in a particular state. */
+export function DemoStoreProvider({
+  children,
+  initial,
+}: {
+  children: ReactNode;
+  initial?: Partial<WalletState>;
+}) {
+  const [state, setState] = useState<WalletState>(() => ({ ...seedState(), ...initial }));
   const ref = useRef(state);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as WalletState;
-        if (parsed.version === seedState().version) {
-          ref.current = parsed;
-          setState(parsed);
-        }
-      }
-    } catch {
-      /* حافظه‌ی مرورگر در دسترس نیست؛ با داده‌ی اولیه ادامه می‌دهیم */
-    }
-    setReady(true);
-  }, []);
 
   const commit = useCallback((next: WalletState) => {
     ref.current = next;
     setState(next);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* نادیده */
-    }
   }, []);
 
-  const api = useMemo<Omit<WalletApi, "state" | "ready">>(() => {
+  const api = useMemo<Omit<DemoStore, "state">>(() => {
     /** ثبت اتمی با کلید یکتا: کلید تکراری، همان تراکنش قبلی را برمی‌گرداند */
     const post = (
       key: string,
@@ -327,7 +299,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         holdings: Holding[];
         tx: Omit<Tx, "id" | "ref" | "at">;
         used?: Partial<WalletState["usedToday"]>;
-        notice?: string;
         extra?: Partial<WalletState>;
       },
     ): Result => {
@@ -348,19 +319,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           tx: s.usedToday.tx + (r.used?.tx ?? 0),
           withdraw: s.usedToday.withdraw + (r.used?.withdraw ?? 0),
         },
-        notices: r.notice
-          ? [
-              {
-                id: key,
-                title: r.notice,
-                body: tx.title,
-                at: tx.at,
-                read: false,
-                href: `/activity/${key}`,
-              },
-              ...s.notices,
-            ]
-          : s.notices,
       });
       return { ok: true, tx };
     };
@@ -368,13 +326,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const pName = (s: WalletState, id: string) => s.pockets.find((p) => p.id === id)?.name ?? "";
 
     return {
-      signIn: (viaAmian) =>
-        commit({
-          ...ref.current,
-          signedIn: true,
-          migration: viaAmian ? "linked" : ref.current.migration,
-        }),
-      signOut: () => commit({ ...ref.current, signedIn: false }),
       topup: (key, amount) =>
         post(key, (s) => {
           let note: string | undefined;
@@ -673,20 +624,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           .filter((h) => h.pocketId !== sch.pocketId)
           .sort((a, b) => b.amount - a.amount)[0];
         if (!src || src.amount < sch.amount) {
-          commit({
-            ...s,
-            notices: [
-              {
-                id: newIdempotencyKey(),
-                title: "پرداخت خودکار انجام نشد",
-                body: `موجودی برای «${sch.title}» کافی نبود.`,
-                at: now(),
-                read: false,
-                href: "/topup",
-              },
-              ...s.notices,
-            ],
-          });
           return {
             ok: false,
             problem: { code: "INSUFFICIENT_FUNDS", params: { available: src?.amount ?? 0 } },
@@ -749,11 +686,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           };
         });
       },
-      lockPocket: (id, until) =>
-        commit({
-          ...ref.current,
-          pockets: ref.current.pockets.map((p) => (p.id === id ? { ...p, lockedUntil: until } : p)),
-        }),
       payQr: (key, mid, amount, holdingId) =>
         post(key, (s) => {
           const m = MERCHANTS.find((x) => x.id === mid)!;
@@ -834,72 +766,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           },
         }));
       },
-      createPocket: (name, goal, color = "firoozeh", icon = "gift", lockedUntil) =>
-        commit({
-          ...ref.current,
-          pockets: [
-            ...ref.current.pockets,
-            {
-              id: `g_${Date.now().toString(36)}`,
-              name,
-              type: "goal",
-              product: "kif",
-              goalRial: goal,
-              color,
-              icon,
-              lockedUntil,
-              chainAddresses: [],
-            },
-          ],
-        }),
-      setKyc: (kyc) => commit({ ...ref.current, kyc }),
-      verifyBank: (id) =>
-        commit({
-          ...ref.current,
-          banks: ref.current.banks.map((b) => (b.id === id ? { ...b, verified: true } : b)),
-        }),
-      addBank: (bank, iban) =>
-        commit({
-          ...ref.current,
-          banks: [
-            ...ref.current.banks,
-            {
-              id: `b_${Date.now().toString(36)}`,
-              bank,
-              iban,
-              owner: ref.current.userName,
-              verified: false,
-            },
-          ],
-        }),
       setMigration: (migration) => commit({ ...ref.current, migration }),
-      markRead: () =>
-        commit({ ...ref.current, notices: ref.current.notices.map((n) => ({ ...n, read: true })) }),
-      decide: (id, ok) =>
-        commit({
-          ...ref.current,
-          approvals: ref.current.approvals.map((a) =>
-            a.id === id ? { ...a, status: ok ? "approved" : "rejected", checker: "شما" } : a,
-          ),
-        }),
-      addDispute: (subject) =>
-        commit({
-          ...ref.current,
-          disputes: [
-            { id: newIdempotencyKey(), subject, at: now(), status: "در حال بررسی" },
-            ...ref.current.disputes,
-          ],
-        }),
     };
   }, [commit]);
 
-  const value = useMemo(() => ({ ...api, state, ready }), [api, state, ready]);
+  const value = useMemo(() => ({ ...api, state }), [api, state]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-export function useWallet() {
+/** @deprecated temp */
+export function useDemoStore() {
   const v = useContext(Ctx);
-  if (!v) throw new Error("useWallet must be used inside WalletProvider");
+  if (!v) throw new Error("useDemoStore must be used inside DemoStoreProvider");
   return v;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { rial } from "@/lib/format";
-import { sourcesOf, useWallet } from "@/lib/store";
+import { sourcesOf, useDemoStore } from "@/lib/store";
 import type { Holding } from "@/lib/types";
 
 export function SourcePicker({
@@ -11,7 +11,7 @@ export function SourcePicker({
   value: string;
   onChange: (id: string) => void;
 }) {
-  const { state } = useWallet();
+  const { state } = useDemoStore();
   const [open, setOpen] = useState(false);
   const list = sourcesOf(state);
   const cur = list.find((h) => h.id === value);

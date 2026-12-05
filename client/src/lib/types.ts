@@ -111,26 +111,8 @@ export interface BankAccount {
   verified: boolean;
 }
 
-export interface Notice {
-  id: string;
-  title: string;
-  body: string;
-  at: string;
-  read: boolean;
-  href?: string;
-}
-
 export type MigrationStage =
   "intro" | "linked" | "display" | "scheduled" | "moving" | "rolledback" | "verify" | "done";
-
-export interface Approval {
-  id: string;
-  title: string;
-  detail: string;
-  maker: string;
-  checker?: string;
-  status: "waiting" | "approved" | "rejected";
-}
 
 export interface Schedule {
   id: string;
@@ -156,21 +138,15 @@ export interface Gift {
   at: string;
 }
 
+/** The sample the temporary store holds. @deprecated temp */
 export interface WalletState {
-  version: number;
-  signedIn: boolean;
-  userName: string;
-  userId: string;
   kyc: KycLevel;
   usedToday: { tx: number; withdraw: number };
   pockets: Pocket[];
   holdings: Holding[];
   txs: Tx[];
   banks: BankAccount[];
-  notices: Notice[];
   migration: MigrationStage;
-  approvals: Approval[];
-  disputes: { id: string; subject: string; at: string; status: string }[];
   usedKeys: string[];
   roundUp: { on: boolean; step: number; pocketId: string };
   split: { on: boolean; parts: { pocketId: string; pct: number }[] };
