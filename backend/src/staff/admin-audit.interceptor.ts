@@ -12,10 +12,11 @@ import { DomainError } from "../platform/errors/domain-error";
 
 /**
  * Writes one `audit_log` row (actor = the staff member) for every admin request that reaches a handler:
- * `admin.request` with the method and route pattern as the target, and the outcome (`ok`, or the error
- * code). It never records the body, the query string or the response, because those can hold passwords,
- * recovery codes or customer data; handlers that change something write their own before/after entry in
- * the same transaction as the change.
+ * `admin.request` with the method and route pattern as the target, the path parameters (ids and
+ * references, so a read of a customer names the customer) and the outcome (`ok`, or the error code). It
+ * never records the body, the query string or the response, because those can hold passwords, recovery
+ * codes or customer data; handlers that change something write their own before/after entry in the same
+ * transaction as the change. Never put personal data in a path parameter.
  *
  * What is not written here: requests with no signed-in member (the sign-in routes audit themselves, health
  * and CSRF are noise), guard refusals (the guard audits those as `admin.denied`), and requests the
@@ -32,6 +33,11 @@ export class AdminAuditInterceptor implements NestInterceptor {
     const staff = request.staff;
     if (!staff?.verified) return next.handle();
 
+    // The path parameters are ids and references: they say *whose* record was read or changed, which the route
+    // pattern alone does not.
+    const params = request.params as Record<string, unknown> | undefined;
+    const named = params && Object.keys(params).length > 0 ? { params: { ...params } } : {};
+
     const write = (outcome: string) =>
       this.audit.record({
         actor: { kind: "staff", id: staff.staffId },
@@ -40,7 +46,7 @@ export class AdminAuditInterceptor implements NestInterceptor {
           kind: "route",
           id: `${request.method} ${request.routeOptions.url ?? request.url.split("?", 1)[0]}`,
         },
-        after: { outcome, role: staff.roleId, sessionId: staff.sessionId },
+        after: { outcome, role: staff.roleId, sessionId: staff.sessionId, ...named },
         ip: request.ip,
         userAgent: request.headers["user-agent"] ?? null,
         requestId: request.id,

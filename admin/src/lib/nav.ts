@@ -14,6 +14,9 @@ export interface NavItem {
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: t.nav.dashboard },
+  { href: "/users", label: t.nav.users, permission: "users.read" },
+  { href: "/transactions", label: t.nav.transactions, permission: "tx.read" },
+  { href: "/disputes", label: t.nav.disputes, permission: "disputes.read" },
   { href: "/staff", label: t.nav.staff, permission: "staff.manage" },
   { href: "/me", label: t.nav.me },
 ];

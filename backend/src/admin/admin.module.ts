@@ -9,6 +9,7 @@ import { platformConfig } from "../platform/platform.config";
 import { PlatformModule } from "../platform/platform.module";
 import { healthResponse } from "../health/health.module";
 import { StaffModule } from "../staff/staff.module";
+import { SupportModule } from "../support/support.module";
 
 @Controller("admin/health")
 @Public("Uptime probes carry no session")
@@ -42,6 +43,7 @@ export class AdminModule {
         DatabaseModule,
         DomainModule,
         StaffModule,
+        SupportModule,
       ],
       controllers: [AdminHealthController, AdminCsrfController],
     };

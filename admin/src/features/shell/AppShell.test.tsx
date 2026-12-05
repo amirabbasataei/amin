@@ -19,7 +19,7 @@ const SUPPORT = {
   ...ME,
   roleId: "support",
   fullName: "کارشناس پشتیبانی",
-  permissions: ["users.read", "tx.read", "disputes.manage"],
+  permissions: ["users.read", "tx.read", "disputes.read", "disputes.manage"],
 };
 
 const shell = () => (
@@ -48,7 +48,7 @@ describe("navigation by permission", () => {
       within(nav)
         .getAllByRole("link")
         .map((a) => a.textContent),
-    ).toEqual(["پیشخوان", "حساب من"]);
+    ).toEqual(["پیشخوان", "کاربران", "تراکنش‌ها", "پرونده‌ها", "حساب من"]);
     expect(within(nav).queryByRole("link", { name: "کارکنان و نقش‌ها" })).toBeNull();
   });
 
@@ -64,6 +64,37 @@ describe("navigation by permission", () => {
   it("is a pure function of the permission list", () => {
     expect(visibleNav([]).map((i) => i.href)).toEqual(["/", "/me"]);
     expect(visibleNav(["staff.manage"]).map((i) => i.href)).toEqual(["/", "/staff", "/me"]);
+    expect(visibleNav(["tx.read"]).map((i) => i.href)).toEqual(["/", "/transactions", "/me"]);
+  });
+});
+
+describe("global search", () => {
+  const search = async (text: string, permissions = SUPPORT.permissions) => {
+    const user = userEvent.setup();
+    installFakeApi({ "GET /admin/me": json({ ...SUPPORT, permissions }) });
+    renderApp(shell());
+    await user.type(
+      await screen.findByRole("textbox", { name: "جستجوی کاربر یا تراکنش" }),
+      `${text}{Enter}`,
+    );
+  };
+
+  it("opens a transaction for a reference", async () => {
+    await search("kf 7h2k 9qxm 4b");
+    expect(router.push).toHaveBeenCalledWith("/transactions/kf7h2k9qxm4b");
+  });
+
+  it("takes anything else to the users screen, keeping the text out of the address", async () => {
+    await search("09121234567");
+    expect(router.push).toHaveBeenCalledWith("/users");
+    expect(JSON.stringify(router.push.mock.calls)).not.toContain("0912");
+  });
+
+  it("is absent for a role that can look up neither", async () => {
+    installFakeApi({ "GET /admin/me": json(ME) });
+    renderApp(shell());
+    await screen.findByText("مدیر آزمایشی");
+    expect(screen.queryByRole("search")).toBeNull();
   });
 });
 

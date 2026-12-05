@@ -1,6 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { mockAdminApi, newState, superAdmin, supportMember, type FakeState } from "./fake-api";
+import { DISPUTE_ID, TX_REF, USER_ID } from "../src/test/fixtures";
+import {
+  complianceMember,
+  mockAdminApi,
+  newState,
+  superAdmin,
+  supportMember,
+  type FakeState,
+} from "./fake-api";
 
 async function signIn(page: Page, state: FakeState) {
   await mockAdminApi(page, state);
@@ -84,7 +92,13 @@ test.describe("navigation by permission", () => {
     await mockAdminApi(page, state);
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "منوی اصلی" });
-    await expect(nav.getByRole("link")).toHaveText(["پیشخوان", "حساب من"]);
+    await expect(nav.getByRole("link")).toHaveText([
+      "پیشخوان",
+      "کاربران",
+      "تراکنش‌ها",
+      "پرونده‌ها",
+      "حساب من",
+    ]);
     // typing the address anyway shows no staff data and makes no staff call
     await page.goto("/staff");
     await expect(page.getByText("شما به این بخش دسترسی ندارید.")).toBeVisible();
@@ -110,6 +124,83 @@ test.describe("navigation by permission", () => {
     await expect(row).toContainText("پشتیبانی");
     await expect(row).toContainText("رمز موقت");
     await snapshot(page, testInfo, "staff-list");
+  });
+});
+
+test.describe("support and users", () => {
+  const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+  const axe = async (page: Page, where: string) => {
+    const results = await new AxeBuilder({ page }).withTags(tags).analyze();
+    expect(
+      results.violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`),
+    ).toEqual([]);
+  };
+
+  test("support finds a customer from the top bar and sees only masked data", async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(120_000); // six accessibility scans
+    const state = newState(supportMember, { signedInAs: supportMember });
+    await mockAdminApi(page, state);
+    await page.goto("/");
+    const bar = page.getByRole("search", { name: "جستجوی کاربر یا تراکنش" });
+    await bar.getByRole("textbox").fill("09121234567");
+    await bar.getByRole("button", { name: "جستجو" }).click();
+    await expect(page).toHaveURL(/\/users$/);
+    await expect(page.getByRole("cell", { name: "۰۹۱۲•••۴۵۶۷", exact: true })).toBeVisible();
+    await axe(page, "/users");
+    await snapshot(page, testInfo, "users");
+
+    await page.getByRole("link", { name: /مشاهده‌ی کاربر/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/users/${USER_ID}$`));
+    await expect(page.getByRole("tab")).toHaveCount(9);
+    await expect(page.getByRole("button", { name: /^نمایش/ })).toHaveCount(0);
+    await axe(page, "profile");
+    await snapshot(page, testInfo, "user-profile");
+    for (const tab of ["احراز هویت", "کیف و جیب‌ها", "تراکنش‌ها", "نشست‌ها و دستگاه‌ها"]) {
+      await page.getByRole("tab", { name: tab }).click();
+      await expect(page.getByText("در حال بارگذاری")).toHaveCount(0);
+      await axe(page, tab);
+    }
+    await expect(page).toHaveURL(/tab=sessions/);
+    // the term never reached the address bar or the browser's storage
+    expect(page.url()).not.toContain("0912");
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  });
+
+  test("compliance reveals a number only after giving a reason", async ({ page }, testInfo) => {
+    const state = newState(complianceMember, { signedInAs: complianceMember });
+    await mockAdminApi(page, state);
+    await page.goto(`/users/${USER_ID}`);
+    await page.getByRole("button", { name: "نمایش شماره‌ی موبایل" }).click();
+    const dialog = page.getByRole("dialog", { name: "نمایش شماره‌ی موبایل" });
+    const confirm = dialog.getByRole("button", { name: "نمایش" });
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "دلیل نمایش" }).fill("تماس مشتری");
+    await axe(page, "reveal dialog");
+    await snapshot(page, testInfo, "reveal");
+    await confirm.click();
+    await expect(page.getByText("۰۹۱۲۱۲۳۴۵۶۷")).toBeVisible();
+    expect(state.calls.find((c) => c.method === "POST")?.body).toEqual({
+      field: "phone",
+      reason: "تماس مشتری",
+    });
+  });
+
+  test("a transaction, the case queue and one case", async ({ page }, testInfo) => {
+    await mockAdminApi(page, newState(supportMember, { signedInAs: supportMember }));
+    for (const [path, name] of [
+      [`/transactions/${TX_REF}`, "transaction"],
+      ["/disputes", "disputes"],
+      [`/disputes/${DISPUTE_ID}`, "dispute"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByText("در حال بارگذاری")).toHaveCount(0);
+      await expect(page.getByText("برداشت ناموفق").first()).toBeVisible();
+      await axe(page, path);
+      await snapshot(page, testInfo, name);
+    }
   });
 });
 

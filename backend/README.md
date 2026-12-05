@@ -33,6 +33,7 @@ Migrations and `seed:reference` run as the database owner (`DATABASE_URL_MIGRATE
 - `test/`: the e2e harness (`fastify.inject` against the real apps) and Redis-backed specs.
 - `src/identity/`: customer sign-in (one-time codes by SMS), sessions and `/me` (public app).
 - `src/staff/`: staff sign-in (password + TOTP), roles and permissions, staff administration and the admin audit interceptor (admin app); `src/platform/crypto/` seals the TOTP secrets; `src/admin/ip-allowlist.ts` implements `ADMIN_ALLOWED_CIDRS`.
+- `src/support/`: the staff view of customers (masked data, audited reveal, forced logout), read-only transaction lookup and customers' cases (admin app).
 - `src/config/env.ts`: validated environment, fails fast at boot.
 
 ## Not built yet

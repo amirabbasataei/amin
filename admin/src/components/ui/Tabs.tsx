@@ -41,7 +41,7 @@ export function Tabs<T extends string>({
     refs.current[next]?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-line">
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 border-b border-line">
       {tabs.map((tab, i) => {
         const selected = tab.id === value;
         return (

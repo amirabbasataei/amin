@@ -45,6 +45,13 @@ export const PROBLEM_CODES = {
   BANK_ACCOUNT_EXISTS: { status: 409, title: "This bank account is already added" },
   BANK_ACCOUNT_LIMIT: { status: 409, title: "The maximum number of bank accounts is added" },
   APPROVAL_SELF_FORBIDDEN: { status: 403, title: "A request cannot be approved by its maker" },
+  // Disputes (Phase 13)
+  DISPUTE_STATE: { status: 409, title: "The case is not in a state that allows this" },
+  DISPUTE_TRANSACTION_UNKNOWN: {
+    status: 422,
+    title: "The transaction does not belong to this customer",
+  },
+  DISPUTE_ASSIGNEE_INVALID: { status: 422, title: "This staff member cannot be assigned cases" },
   // Staff (admin listener)
   INVALID_CREDENTIALS: { status: 401, title: "Wrong login or password" },
   TOTP_REQUIRED: { status: 401, title: "Second factor required" },

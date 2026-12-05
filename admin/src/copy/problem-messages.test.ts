@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, type ProblemCode } from "@/lib/api/problem";
 import { COVERED_CODES, UNKNOWN_ERROR_MESSAGE, problemMessage } from "./problem-messages";
 
-// The codes the screens of this phase can meet (sign-in, TOTP, enrolment, re-auth, staff, my account).
+// The codes the screens can meet (sign-in, TOTP, enrolment, re-auth, staff, my account, users, cases).
 const NEEDED: ProblemCode[] = [
   "INVALID_CREDENTIALS",
   "TOTP_INVALID",
@@ -24,6 +24,9 @@ const NEEDED: ProblemCode[] = [
   "IDEMPOTENCY_KEY_REUSED",
   "IDEMPOTENCY_IN_PROGRESS",
   "INTERNAL",
+  "DISPUTE_STATE",
+  "DISPUTE_TRANSACTION_UNKNOWN",
+  "DISPUTE_ASSIGNEE_INVALID",
 ];
 
 describe("problemMessage", () => {

@@ -5,13 +5,15 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Spinner } from "@/components/ui";
 import { t } from "@/copy/fa";
-import { useLogout, useMe } from "@/features/auth/hooks";
+import { can, useLogout, useMe } from "@/features/auth/hooks";
 import { QueryErrorState } from "@/features/errors/QueryErrorState";
+import { UserSearchProvider } from "@/features/users/search-context";
 import { api } from "@/lib/api/client";
 import { cx } from "@/lib/cx";
 import { isActive, visibleNav } from "@/lib/nav";
 import { roleName } from "@/copy/fa";
 import { EnvBanner } from "./EnvBanner";
+import { GlobalSearch } from "./GlobalSearch";
 
 /**
  * The frame of every signed-in screen: environment banner, sidebar (limited to what the role may open), top
@@ -70,51 +72,59 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-paper focus:px-3 focus:py-2"
-      >
-        {t.skipToContent}
-      </a>
-      <EnvBanner />
-      <div className="flex flex-1">
-        <aside className="w-56 shrink-0 border-e border-line bg-sheet">
-          <div className="px-4 py-4 text-base font-extrabold text-lapis-deep">{t.appName}</div>
-          <nav aria-label={t.nav.label} className="flex flex-col gap-1 px-2">
-            {nav.map((item) => {
-              const active = isActive(item, pathname);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cx(
-                    "rounded-md px-3 py-2 font-semibold",
-                    active ? "bg-lapis text-white" : "text-ink hover:bg-lapis-soft",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between gap-3 border-b border-line px-6 py-2">
-            <div>
-              <span className="font-bold text-ink">{staff.fullName}</span>
-              <span className="ms-2 text-muted">{roleName(staff.roleId)}</span>
-            </div>
-            <Button variant="secondary" onClick={signOut} loading={logout.isPending}>
-              {t.nav.logout}
-            </Button>
-          </header>
-          <main id="main" tabIndex={-1} className="flex-1 px-6 py-5">
-            {children}
-          </main>
+    <UserSearchProvider>
+      <div className="flex min-h-dvh flex-col">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-paper focus:px-3 focus:py-2"
+        >
+          {t.skipToContent}
+        </a>
+        <EnvBanner />
+        <div className="flex flex-1">
+          <aside className="w-56 shrink-0 border-e border-line bg-sheet">
+            <div className="px-4 py-4 text-base font-extrabold text-lapis-deep">{t.appName}</div>
+            <nav aria-label={t.nav.label} className="flex flex-col gap-1 px-2">
+              {nav.map((item) => {
+                const active = isActive(item, pathname);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cx(
+                      "rounded-md px-3 py-2 font-semibold",
+                      active ? "bg-lapis text-white" : "text-ink hover:bg-lapis-soft",
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </aside>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="flex items-center justify-between gap-3 border-b border-line px-6 py-2">
+              <div>
+                <span className="font-bold text-ink">{staff.fullName}</span>
+                <span className="ms-2 text-muted">{roleName(staff.roleId)}</span>
+              </div>
+              {mustChange ? null : (
+                <GlobalSearch
+                  users={can(staff, "users.read")}
+                  transactions={can(staff, "tx.read")}
+                />
+              )}
+              <Button variant="secondary" onClick={signOut} loading={logout.isPending}>
+                {t.nav.logout}
+              </Button>
+            </header>
+            <main id="main" tabIndex={-1} className="flex-1 px-6 py-5">
+              {children}
+            </main>
+          </div>
         </div>
       </div>
-    </div>
+    </UserSearchProvider>
   );
 }

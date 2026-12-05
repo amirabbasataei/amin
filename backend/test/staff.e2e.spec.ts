@@ -167,14 +167,20 @@ withDb("staff sign-in, sessions and RBAC (postgres)", () => {
           [role],
         )
       ).rows.map((r) => r.permission);
-    expect(await of("support")).toEqual(["disputes.manage", "tx.read", "users.read"]);
+    expect(await of("support")).toEqual([
+      "disputes.manage",
+      "disputes.read",
+      "tx.read",
+      "users.read",
+      "users.sessions.revoke",
+    ]);
     expect(await of("super_admin")).toEqual(["staff.manage"]);
     // The auditor reads everything, including the audit log, and holds nothing that changes or reveals.
     const auditor = await of("auditor");
     expect(auditor).toContain("audit.read");
-    expect(auditor.filter((p) => /\.(request|approve|manage|reveal|run|resolve)$/.test(p))).toEqual(
-      [],
-    );
+    expect(
+      auditor.filter((p) => /\.(request|approve|manage|reveal|revoke|run|resolve)$/.test(p)),
+    ).toEqual([]);
   });
 
   // ------------------------------------------------------------------ login without TOTP -> 401
@@ -1043,8 +1049,10 @@ withDb("staff sign-in, sessions and RBAC (postgres)", () => {
     expect(roles.map((r) => r.id).sort()).toEqual([...ROLE_IDS].sort());
     expect(roles.find((r) => r.id === "support")?.permissions).toEqual([
       "disputes.manage",
+      "disputes.read",
       "tx.read",
       "users.read",
+      "users.sessions.revoke",
     ]);
     expect(roles.find((r) => r.id === "management")?.nameFa).toBe("مدیریت");
   });

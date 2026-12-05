@@ -1,4 +1,14 @@
 import type { Page, Route } from "@playwright/test";
+import {
+  adminTransaction,
+  DISPUTE_ID,
+  disputeDetail,
+  disputeSummary,
+  TX_REF,
+  USER_ID,
+  userDetail,
+  userListItem,
+} from "../src/test/fixtures";
 
 /**
  * Network fixtures for the browser tests: the admin API at http://localhost:4001 is answered from here.
@@ -32,7 +42,7 @@ export const superAdmin = {
   login: "admin@example.org",
   fullName: "مدیر آزمایشی",
   roleId: "super_admin",
-  permissions: ["staff.manage", "audit.read", "users.read"],
+  permissions: ["staff.manage"],
   mustChangePassword: false,
   session: {
     id: "22222222-2222-4222-8222-222222222222",
@@ -49,7 +59,22 @@ export const supportMember = {
   login: "support1@example.org",
   fullName: "علی پشتیبان",
   roleId: "support",
-  permissions: ["users.read", "tx.read", "disputes.manage"],
+  permissions: [
+    "users.read",
+    "users.sessions.revoke",
+    "tx.read",
+    "disputes.read",
+    "disputes.manage",
+  ],
+};
+
+export const complianceMember = {
+  ...superAdmin,
+  id: "44444444-1111-4111-8111-444444444444",
+  login: "compliance1@example.org",
+  fullName: "مریم انطباق",
+  roleId: "compliance",
+  permissions: ["users.read", "users.pii.reveal", "users.sessions.revoke", "audit.read"],
 };
 
 export const ROLES = {
@@ -158,6 +183,30 @@ export async function mockAdminApi(page: Page, state: FakeState) {
           return ok({ staff: state.staff });
         case "GET /admin/roles":
           return ok(ROLES);
+        case "GET /admin/users":
+          return ok({ items: [userListItem], nextCursor: null, searchedAs: null });
+        case `GET /admin/users/${USER_ID}`: {
+          // Sections follow the member's permissions, as the server decides them.
+          const may = (p: string) => state.signedInAs?.permissions.includes(p) ?? false;
+          return ok({
+            ...userDetail,
+            transactions: may("tx.read") ? userDetail.transactions : null,
+            disputes: may("disputes.read") ? userDetail.disputes : null,
+            activity: may("audit.read") ? [] : null,
+          });
+        }
+        case `POST /admin/users/${USER_ID}/reveal`:
+          return ok({ field: "phone", value: "09121234567" });
+        case `GET /admin/users/${USER_ID}/transactions`:
+          return ok(userDetail.transactions);
+        case `GET /admin/transactions/${TX_REF}`:
+          return ok(adminTransaction);
+        case "GET /admin/disputes":
+          return ok({ items: [disputeSummary], nextCursor: null });
+        case "GET /admin/disputes/assignees":
+          return ok({ assignees: [{ id: supportMember.id, fullName: supportMember.fullName }] });
+        case `GET /admin/disputes/${DISPUTE_ID}`:
+          return ok(disputeDetail);
         case "POST /admin/staff": {
           const body = state.calls.at(-1)?.body as {
             login: string;

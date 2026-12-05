@@ -123,6 +123,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The queue of cases, newest first */
+        get: operations["disputes_list"];
+        put?: never;
+        /** Open a case for a customer */
+        post: operations["disputes_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One case with its history and the status changes it allows */
+        get: operations["disputes_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/disputes/{id}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign or unassign a case */
+        put: operations["disputes_assign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/disputes/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an internal note, or a message for the customer */
+        post: operations["disputes_addNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/disputes/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a case along its workflow */
+        post: operations["disputes_changeStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/disputes/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff members a case can be assigned to */
+        get: operations["disputes_assignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/health": {
         parameters: {
             query?: never;
@@ -295,6 +398,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/transactions/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A transaction by reference: both sides of its postings and its operation (read-only) */
+        get: operations["supportTransactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find a customer by mobile number, national ID, user id or transaction reference (a reference also needs tx.read) */
+        get: operations["supportUsers_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything about one customer; transactions, cases and activity need their own permission */
+        get: operations["supportUsers_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show one masked field in full; the reason is written to the audit log */
+        post: operations["supportUsers_reveal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A customer's live sessions */
+        get: operations["supportUsers_sessions"];
+        put?: never;
+        post?: never;
+        /** Sign a customer out everywhere (does not suspend the account) */
+        delete: operations["supportUsers_revokeAll"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End one of a customer's sessions */
+        delete: operations["supportUsers_revokeOne"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A customer's transactions, newest first */
+        get: operations["supportUsers_transactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -304,7 +527,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "POCKET_LIMIT" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "NATIONAL_ID_INVALID" | "KYC_IDENTITY_MISMATCH" | "KYC_IDENTITY_IN_USE" | "KYC_ALREADY_VERIFIED" | "KYC_PREREQUISITE" | "KYC_CASE_OPEN" | "KYC_PROVIDER_UNAVAILABLE" | "IBAN_INVALID" | "IBAN_NOT_FOUND" | "BANK_OWNER_MISMATCH" | "BANK_ACCOUNT_EXISTS" | "BANK_ACCOUNT_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
+            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "POCKET_LIMIT" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "NATIONAL_ID_INVALID" | "KYC_IDENTITY_MISMATCH" | "KYC_IDENTITY_IN_USE" | "KYC_ALREADY_VERIFIED" | "KYC_PREREQUISITE" | "KYC_CASE_OPEN" | "KYC_PROVIDER_UNAVAILABLE" | "IBAN_INVALID" | "IBAN_NOT_FOUND" | "BANK_OWNER_MISMATCH" | "BANK_ACCOUNT_EXISTS" | "BANK_ACCOUNT_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "DISPUTE_STATE" | "DISPUTE_TRANSACTION_UNKNOWN" | "DISPUTE_ASSIGNEE_INVALID" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
             params: {
                 [key: string]: unknown;
             };
@@ -759,6 +982,824 @@ export interface operations {
                     "application/json": {
                         csrfToken: string;
                     };
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disputes_list: {
+        parameters: {
+            query?: {
+                status?: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected" | "active";
+                assignee?: "me" | "none";
+                userId?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            userPhoneMasked: string;
+                            userNameMasked: string | null;
+                            transactionRef: string | null;
+                            /** @enum {string} */
+                            category: "transaction" | "account" | "identity" | "bank" | "other";
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            closedAt: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disputes_open: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    userId: string;
+                    transactionRef?: string;
+                    /** @enum {string} */
+                    category: "transaction" | "account" | "identity" | "bank" | "other";
+                    subject: string;
+                    /** @description The first internal note */
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Opened */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dispute: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            userPhoneMasked: string;
+                            userNameMasked: string | null;
+                            transactionRef: string | null;
+                            /** @enum {string} */
+                            category: "transaction" | "account" | "identity" | "bank" | "other";
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            closedAt: string | null;
+                        };
+                        events: {
+                            id: string;
+                            /** @description ISO 8601, UTC */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "opened" | "status" | "assigned" | "note";
+                            /** @enum {string} */
+                            actorKind: "staff" | "user" | "system";
+                            actorName: string | null;
+                            /** @enum {string} */
+                            visibility: "internal" | "customer";
+                            fromStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            toStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            assigneeName: string | null;
+                            body: string | null;
+                        }[];
+                        /** @description The status changes the server will accept now */
+                        transitions: {
+                            /** @enum {string} */
+                            to: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            noteRequired: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disputes_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dispute: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            userPhoneMasked: string;
+                            userNameMasked: string | null;
+                            transactionRef: string | null;
+                            /** @enum {string} */
+                            category: "transaction" | "account" | "identity" | "bank" | "other";
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            closedAt: string | null;
+                        };
+                        events: {
+                            id: string;
+                            /** @description ISO 8601, UTC */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "opened" | "status" | "assigned" | "note";
+                            /** @enum {string} */
+                            actorKind: "staff" | "user" | "system";
+                            actorName: string | null;
+                            /** @enum {string} */
+                            visibility: "internal" | "customer";
+                            fromStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            toStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            assigneeName: string | null;
+                            body: string | null;
+                        }[];
+                        /** @description The status changes the server will accept now */
+                        transitions: {
+                            /** @enum {string} */
+                            to: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            noteRequired: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disputes_assign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description null unassigns the case */
+                    assigneeId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dispute: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            userPhoneMasked: string;
+                            userNameMasked: string | null;
+                            transactionRef: string | null;
+                            /** @enum {string} */
+                            category: "transaction" | "account" | "identity" | "bank" | "other";
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            closedAt: string | null;
+                        };
+                        events: {
+                            id: string;
+                            /** @description ISO 8601, UTC */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "opened" | "status" | "assigned" | "note";
+                            /** @enum {string} */
+                            actorKind: "staff" | "user" | "system";
+                            actorName: string | null;
+                            /** @enum {string} */
+                            visibility: "internal" | "customer";
+                            fromStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            toStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            assigneeName: string | null;
+                            body: string | null;
+                        }[];
+                        /** @description The status changes the server will accept now */
+                        transitions: {
+                            /** @enum {string} */
+                            to: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            noteRequired: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disputes_addNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                    /**
+                     * @description `customer` is a message the customer will see once the customer side exists
+                     * @enum {string}
+                     */
+                    visibility: "internal" | "customer";
+                };
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dispute: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            userPhoneMasked: string;
+                            userNameMasked: string | null;
+                            transactionRef: string | null;
+                            /** @enum {string} */
+                            category: "transaction" | "account" | "identity" | "bank" | "other";
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            closedAt: string | null;
+                        };
+                        events: {
+                            id: string;
+                            /** @description ISO 8601, UTC */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "opened" | "status" | "assigned" | "note";
+                            /** @enum {string} */
+                            actorKind: "staff" | "user" | "system";
+                            actorName: string | null;
+                            /** @enum {string} */
+                            visibility: "internal" | "customer";
+                            fromStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            toStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            assigneeName: string | null;
+                            body: string | null;
+                        }[];
+                        /** @description The status changes the server will accept now */
+                        transitions: {
+                            /** @enum {string} */
+                            to: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            noteRequired: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disputes_changeStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The status the member saw; a stale page is refused
+                     * @enum {string}
+                     */
+                    from: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                    /** @enum {string} */
+                    to: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                    note?: string;
+                    /**
+                     * @description `customer` is a message the customer will see once the customer side exists
+                     * @default internal
+                     * @enum {string}
+                     */
+                    visibility?: "internal" | "customer";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dispute: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            userPhoneMasked: string;
+                            userNameMasked: string | null;
+                            transactionRef: string | null;
+                            /** @enum {string} */
+                            category: "transaction" | "account" | "identity" | "bank" | "other";
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            closedAt: string | null;
+                        };
+                        events: {
+                            id: string;
+                            /** @description ISO 8601, UTC */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "opened" | "status" | "assigned" | "note";
+                            /** @enum {string} */
+                            actorKind: "staff" | "user" | "system";
+                            actorName: string | null;
+                            /** @enum {string} */
+                            visibility: "internal" | "customer";
+                            fromStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            toStatus: ("open" | "in_progress" | "waiting_customer" | "resolved" | "rejected") | null;
+                            assigneeName: string | null;
+                            body: string | null;
+                        }[];
+                        /** @description The status changes the server will accept now */
+                        transitions: {
+                            /** @enum {string} */
+                            to: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            noteRequired: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disputes_assignees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        assignees: {
+                            /** Format: uuid */
+                            id: string;
+                            fullName: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Rate limited */
@@ -1609,6 +2650,863 @@ export interface operations {
             };
             /** @description Idempotency key reused with a different request, or still in progress */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportTransactions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ref: string;
+                        type: string;
+                        /** @description ISO 8601, UTC */
+                        createdAt: string;
+                        /** @description The posting's metadata, with sensitive keys masked */
+                        meta: unknown;
+                        /** @description The transaction this one reverses */
+                        reverses: {
+                            ref: string;
+                            type: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                        } | null;
+                        /** @description The reversal of this transaction */
+                        reversedBy: {
+                            ref: string;
+                            type: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                        } | null;
+                        entries: {
+                            /** @enum {string} */
+                            ownerKind: "user" | "org" | "system";
+                            userId: string | null;
+                            /** Format: uuid */
+                            pocketId: string;
+                            pocketName: string;
+                            pocketCode: string | null;
+                            assetId: string;
+                            assetName: string | null;
+                            unit: string | null;
+                            decimals: number;
+                            /** @enum {string} */
+                            state: "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
+                            /** @description Signed minor units as a decimal string */
+                            amountMinor: string;
+                        }[];
+                        /** @description The business operation that posted it, when there is one */
+                        operation: {
+                            /** Format: uuid */
+                            id: string;
+                            type: string;
+                            status: string;
+                            amountRialMinor: string | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            /** @description Redacted */
+                            request: unknown;
+                            /** @description Redacted; provider references live here */
+                            result: unknown;
+                        } | null;
+                        /** @description The other postings of the same operation */
+                        related: {
+                            ref: string;
+                            type: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                        }[];
+                        /** @description Cases about this transaction; null without `disputes.read` */
+                        disputes: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                        }[] | null;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportUsers_search: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            phoneMasked: string;
+                            nameMasked: string | null;
+                            kycLevel: number;
+                            /** @enum {string} */
+                            status: "active" | "suspended" | "closed";
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                        /** @description How `q` was read; null without `q`; empty when it is none of the accepted forms */
+                        searchedAs: ("phone" | "nationalId" | "userId" | "transactionRef")[] | null;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportUsers_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profile: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            status: "active" | "suspended" | "closed";
+                            kycLevel: number;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            phoneMasked: string;
+                            nameMasked: string | null;
+                            legacyAmianLinked: boolean;
+                        };
+                        identity: {
+                            verifiedAt: string | null;
+                            nationalIdMasked: string | null;
+                            limits: {
+                                perTxMinor: string | null;
+                                /** @description Minor units as a decimal string */
+                                dailyTxMinor: string;
+                                /** @description Minor units as a decimal string */
+                                dailyWithdrawMinor: string;
+                                /** @description Minor units as a decimal string */
+                                usedTodayTxMinor: string;
+                                /** @description Minor units as a decimal string */
+                                usedTodayWithdrawMinor: string;
+                            };
+                            cases: {
+                                /** Format: uuid */
+                                id: string;
+                                level: number;
+                                provider: string;
+                                /** @enum {string} */
+                                status: "pending" | "approved" | "rejected" | "expired";
+                                reasonCode: string | null;
+                                /** @description ISO 8601, UTC */
+                                createdAt: string;
+                                decidedAt: string | null;
+                            }[];
+                        };
+                        wallet: {
+                            totals: {
+                                /** @constant */
+                                assetId: "rial";
+                                /** @description Minor units as a decimal string */
+                                totalMinor: string;
+                                /** @description Minor units as a decimal string */
+                                withdrawableMinor: string;
+                                /** @description Minor units as a decimal string */
+                                givingMinor: string;
+                                /** @description False while some holding has no price yet */
+                                complete: boolean;
+                            };
+                            pockets: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "system" | "goal" | "org";
+                                code: string | null;
+                                name: string;
+                                goalMinor: string | null;
+                                lockedUntil: string | null;
+                                valueMinor: string | null;
+                                complete: boolean;
+                            }[];
+                            holdings: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                pocketId: string;
+                                assetId: string;
+                                /** @enum {string} */
+                                state: "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
+                                /** @description Minor units as a decimal string */
+                                amountMinor: string;
+                                unlockAt: string | null;
+                                valueMinor: string | null;
+                            }[];
+                            assets: {
+                                id: string;
+                                name: string;
+                                unit: string;
+                                decimals: number;
+                            }[];
+                        };
+                        bankAccounts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            ibanMasked: string;
+                            bankName: string;
+                            ownerNameMasked: string | null;
+                            /** @description ISO 8601, UTC */
+                            verifiedAt: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            deletedAt: string | null;
+                        }[];
+                        sessions: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            userAgent: string | null;
+                            /** @description Coarse client address, e.g. 5.113.x.x */
+                            ipHint: string | null;
+                        }[];
+                        passkeys: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            lastUsedAt: string | null;
+                            revokedAt: string | null;
+                        }[];
+                        /** @description The newest page; null without `tx.read` */
+                        transactions: {
+                            items: {
+                                ref: string;
+                                type: string;
+                                /** @description ISO 8601, UTC */
+                                createdAt: string;
+                                entries: {
+                                    /** Format: uuid */
+                                    pocketId: string;
+                                    assetId: string;
+                                    /** @enum {string} */
+                                    state: "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
+                                    /** @description Signed minor units as a decimal string */
+                                    amountMinor: string;
+                                }[];
+                            }[];
+                            nextCursor: string | null;
+                        } | null;
+                        /** @description Null without `disputes.read` */
+                        disputes: {
+                            /** Format: uuid */
+                            id: string;
+                            caseNo: string;
+                            /** Format: uuid */
+                            userId: string;
+                            /** @description Masked on the server; the full value needs a reveal */
+                            userPhoneMasked: string;
+                            userNameMasked: string | null;
+                            transactionRef: string | null;
+                            /** @enum {string} */
+                            category: "transaction" | "account" | "identity" | "bank" | "other";
+                            subject: string;
+                            /** @enum {string} */
+                            status: "open" | "in_progress" | "waiting_customer" | "resolved" | "rejected";
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            closedAt: string | null;
+                        }[] | null;
+                        /** @description The newest audit entries about this customer; null without `audit.read` */
+                        activity: {
+                            seq: string;
+                            /** @description ISO 8601, UTC */
+                            at: string;
+                            /** @enum {string} */
+                            actorKind: "user" | "staff" | "system";
+                            /** @description The staff member's name, when staff acted */
+                            actorName: string | null;
+                            action: string;
+                            /** @description The audit entry's redacted `after` */
+                            details: unknown;
+                            ip: string | null;
+                        }[] | null;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportUsers_reveal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    field: "phone" | "fullName" | "nationalId" | "iban";
+                    /**
+                     * Format: uuid
+                     * @description Required for `iban`, refused otherwise
+                     */
+                    bankAccountId?: string;
+                    /** @description Why; written to the audit log. Do not put personal data in it. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        field: "phone" | "fullName" | "nationalId" | "iban";
+                        /** @description The full value. Show it, never store it. */
+                        value: string;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportUsers_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sessions: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            userAgent: string | null;
+                            /** @description Coarse client address, e.g. 5.113.x.x */
+                            ipHint: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportUsers_revokeAll: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why; written to the audit log. Do not put personal data in it. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description How many sessions were ended */
+                        revoked: number;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportUsers_revokeOne: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why; written to the audit log. Do not put personal data in it. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description How many sessions were ended */
+                        revoked: number;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supportUsers_transactions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            ref: string;
+                            type: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            entries: {
+                                /** Format: uuid */
+                                pocketId: string;
+                                assetId: string;
+                                /** @enum {string} */
+                                state: "free" | "blocked" | "locked" | "pending" | "pledged" | "claimable";
+                                /** @description Signed minor units as a decimal string */
+                                amountMinor: string;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

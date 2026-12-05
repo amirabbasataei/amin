@@ -128,7 +128,13 @@ test("super admin enrols, creates a support user; the support user sees a limite
   // now the nav is limited by the role: no staff screen
   await p2.goto("/");
   const supportNav = p2.getByRole("navigation", { name: "منوی اصلی" });
-  await expect(supportNav.getByRole("link")).toHaveText(["پیشخوان", "حساب من"]);
+  await expect(supportNav.getByRole("link")).toHaveText([
+    "پیشخوان",
+    "کاربران",
+    "تراکنش‌ها",
+    "پرونده‌ها",
+    "حساب من",
+  ]);
   await p2.goto("/staff");
   await expect(p2.getByText("شما به این بخش دسترسی ندارید.")).toBeVisible();
   // ...and the server refuses it even when asked directly (the nav is only a courtesy)

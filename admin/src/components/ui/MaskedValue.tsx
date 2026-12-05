@@ -2,18 +2,15 @@
 import { useState, type ReactNode } from "react";
 import { t } from "@/copy/fa";
 import { Button } from "./Button";
-import { Dialog } from "./Dialog";
 import { Ltr } from "./Display";
-import { TextAreaField } from "./Field";
-
-const MIN_REASON = 5;
+import { ReasonDialog } from "./ReasonDialog";
 
 /**
- * Personal data shown masked by default (see `maskPhone`, `maskIban`, ... in `@amin/fa-kit`). When
- * `onReveal` is given there is a reveal button: it asks for a reason, calls `onReveal(reason)` (which must
- * fetch the real value through an audited, permissioned endpoint) and shows the result in place. Without
- * `onReveal` the value can never be revealed from this component. The revealed value is dropped again when
- * the staff member hides it.
+ * Personal data shown masked by default. When `onReveal` is given there is a reveal button: it asks for a
+ * reason, calls `onReveal(reason)` (which must fetch the real value through an audited, permissioned
+ * endpoint) and shows the result in place. Without `onReveal` the value can never be revealed from this
+ * component. The revealed value lives only in this component's state: hiding it or leaving the screen drops
+ * it.
  */
 export function MaskedValue({
   masked,
@@ -31,20 +28,23 @@ export function MaskedValue({
 }) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const shown: ReactNode = revealed ?? masked;
 
-  const submit = async () => {
+  const close = () => {
+    setAsking(false);
+    setError(null);
+  };
+
+  const submit = async (reason: string) => {
     if (!onReveal) return;
     setBusy(true);
     setError(null);
     try {
-      setRevealed(await onReveal(reason.trim()));
-      setAsking(false);
-      setReason("");
+      setRevealed(await onReveal(reason));
+      close();
     } catch (e) {
       setError(errorMessage ? errorMessage(e) : t.errors.loadFailed);
     } finally {
@@ -76,30 +76,18 @@ export function MaskedValue({
           </Button>
         )
       ) : null}
-      <Dialog
-        open={asking}
-        onClose={() => setAsking(false)}
-        title={`${t.reveal} ${label}`}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setAsking(false)}>
-              {t.cancel}
-            </Button>
-            <Button loading={busy} disabled={reason.trim().length < MIN_REASON} onClick={submit}>
-              {t.reveal}
-            </Button>
-          </>
-        }
-      >
-        <TextAreaField
-          label="دلیل نمایش"
-          hint="این اقدام همراه با دلیل در سابقه‌ی حسابرسی ثبت می‌شود."
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          rows={3}
+      {onReveal ? (
+        <ReasonDialog
+          open={asking}
+          onClose={close}
+          title={`${t.reveal} ${label}`}
+          fieldLabel={t.reasonDialog.revealLabel}
+          confirmLabel={t.reveal}
+          pending={busy}
           error={error}
+          onConfirm={submit}
         />
-      </Dialog>
+      ) : null}
     </span>
   );
 }

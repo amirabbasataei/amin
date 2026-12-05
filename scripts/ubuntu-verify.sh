@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-12.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-13.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -242,6 +242,17 @@ check "amin_app can SELECT bank_accounts" appsql "select count(*) from bank_acco
 ! appsql "update bank_accounts set user_id = user_id" >/dev/null 2>&1 && ok "amin_app cannot move a bank account to another user" || bad "amin_app CAN update bank_accounts.user_id"
 ! appsql "update bank_accounts set match_status = match_status" >/dev/null 2>&1 && ok "amin_app cannot change a bank account's verification result" || bad "amin_app CAN update bank_accounts.match_status"
 check "amin_app can UPDATE bank_accounts.deleted_at" appsql "update bank_accounts set deleted_at = deleted_at where false"
+# Phase 13: a case is never deleted, whose it is never changes, and its history is only appended to
+check "amin_app can SELECT disputes" appsql "select count(*) from disputes"
+! appsql "delete from disputes" >/dev/null 2>&1 && ok "amin_app cannot DELETE disputes" || bad "amin_app CAN delete disputes"
+! appsql "update disputes set user_id = user_id" >/dev/null 2>&1 && ok "amin_app cannot move a case to another customer" || bad "amin_app CAN update disputes.user_id"
+check "amin_app can UPDATE disputes.status" appsql "update disputes set status = status where false"
+check "amin_app can SELECT dispute_events" appsql "select count(*) from dispute_events"
+! appsql "update dispute_events set body = body" >/dev/null 2>&1 && ok "amin_app cannot UPDATE dispute_events" || bad "amin_app CAN update dispute_events"
+! appsql "delete from dispute_events" >/dev/null 2>&1 && ok "amin_app cannot DELETE dispute_events" || bad "amin_app CAN delete dispute_events"
+grants="$(ownersql "select string_agg(role_id || ':' || permission, ',' order by role_id, permission) from staff_role_permissions where permission in ('disputes.read','users.sessions.revoke','users.pii.reveal')")"
+[ "$grants" = "auditor:disputes.read,compliance:users.pii.reveal,compliance:users.sessions.revoke,support:disputes.read,support:users.sessions.revoke" ] \
+  && ok "migration 0009: only compliance reveals; support and compliance end sessions; support and auditor read cases" || bad "unexpected grants: $grants"
 
 # ---------------------------------------------------------------- 7. root gate
 step "7. Root gate: typecheck, lint, test, build"
@@ -761,6 +772,133 @@ else
 fi
 # The built client must not carry the demo's sign-in shortcuts or keep anything in web storage
 grep -rqF 'حساب قبلی دارم' client/.next/static 2>/dev/null && bad "the unproven legacy sign-in link is still in the client build" || ok "no unproven legacy sign-in link in the client build"
+
+# ---- 10h. Support and users in the staff panel (Phase 13)
+step "10h. Staff panel: find a customer, masked data, audited reveal, forced logout, transactions, cases"
+CUST="$(ownersql "select id from users where phone_e164 = '$E2'")"          # the customer of 10e: verified, with a bank account
+CBANK="$(ownersql "select id from bank_accounts where user_id = '$CUST' and deleted_at is null limit 1")"
+[ -n "$CUST" ] && [ -n "$CBANK" ] && ok "the customer of section 10e is there for staff to look up" || bad "no customer/bank account from 10e (CUST='$CUST')"
+TXREF="$( (cd backend && DATABASE_URL="$APP_URL" NODE_ENV=development npx --no-install tsx test/verify-fund.ts "$CUST" 2>"$LOG_DIR/verify-fund.log") | tail -1)"
+echo "$TXREF" | grep -qE '^KF-[0-9A-Z]{10}$' && ok "posted a verification transaction through LedgerService as amin_app ($TXREF)" || bad "verify-fund failed (see .verify-logs/verify-fund.log)"
+! (cd backend && DATABASE_URL="$APP_URL" NODE_ENV=production npx --no-install tsx test/verify-fund.ts "$CUST" >/dev/null 2>&1) \
+  && ok "the funding helper refuses to run in production" || bad "verify-fund ran with NODE_ENV=production"
+
+S_SUF="$(openssl rand -hex 4)"
+S_ROOT="verify-p13-root-$S_SUF@example.org"; S_ROOT_PASS="$(openssl rand -hex 12)-Ee1"
+STAFF_BOOTSTRAP_PASSWORD="$S_ROOT_PASS" check "staff:create-superadmin (account for the Phase 13 checks)" \
+  npm run staff:create-superadmin -w amin-backend -- --login "$S_ROOT" --name "Verify Phase13" --password-from-env
+# senrol <jar> <login> <password>: password, authenticator enrolment. Leaves the CSRF token in STOK, the secret in SSEC.
+senrol() {
+  local tok; tok="$(acsrf "$1")"
+  acurl "$1" POST /admin/auth/login '{"login":"'"$2"'","password":"'"$3"'"}' "$tok" >/dev/null; tok="$(csrf_from < "$LOG_DIR/last.json")"
+  acurl "$1" POST /admin/auth/enroll '{}' "$tok" >/dev/null; SSEC="$(jfield secret)"
+  acurl "$1" POST /admin/auth/enroll/confirm '{"code":"'"$(totp_now "$SSEC")"'"}' "$tok" >/dev/null; STOK="$(csrf_from < "$LOG_DIR/last.json")"
+}
+senrol p13root "$S_ROOT" "$S_ROOT_PASS"; ROOT_TOK="$STOK"
+# smember <jar> <role>: created through the API, enrolled, one-time password replaced. Sets M_LOGIN M_PASS M_SEC M_TOK.
+smember() {
+  M_LOGIN="verify-$1-$S_SUF@example.org"; local once; once="$(openssl rand -hex 12)-Ff2"; M_PASS="$(openssl rand -hex 12)-Gg3"
+  local c; c="$(acurl p13root POST /admin/staff '{"login":"'"$M_LOGIN"'","fullName":"Verify '"$2"'","roleId":"'"$2"'","initialPassword":"'"$once"'"}' "$ROOT_TOK")"
+  [ "$c" = 201 ] || bad "creating the $2 member returned $c: $(cat "$LOG_DIR/last.json")"
+  senrol "$1" "$M_LOGIN" "$once"; M_SEC="$SSEC"; M_TOK="$STOK"
+  c="$(acurl "$1" POST /admin/me/password '{"currentPassword":"'"$once"'","newPassword":"'"$M_PASS"'"}' "$M_TOK")"
+  [ "$c" = 204 ] && ok "$2 member ready (enrolled, own password)" || bad "$2 password change returned $c: $(cat "$LOG_DIR/last.json")"
+}
+smember psup support;    SUP_LOGIN="$M_LOGIN"; SUP_PASS="$M_PASS"; SUP_SEC="$M_SEC"; SUP_TOK="$M_TOK"
+smember pcom compliance; COM_LOGIN="$M_LOGIN"; COM_PASS="$M_PASS"; COM_SEC="$M_SEC"; COM_TOK="$M_TOK"
+smember paud auditor;    AUD_TOK="$M_TOK"
+last() { cat "$LOG_DIR/last.json"; }
+leaks() { last | grep -qE "$PHONE2|98937$RND7|$NID|$IBAN_OWN"; }   # a full phone, national ID or IBAN in the last answer
+
+# finding a customer
+for pair in "mobile number:$PHONE2" "national ID:$NID" "user id:$CUST" "transaction reference:$TXREF"; do
+  c="$(acurl psup GET "/admin/users?q=${pair#*:}")"
+  [ "$c" = 200 ] && last | grep -q "\"id\":\"$CUST\"" && ! leaks && ok "support finds the customer by ${pair%%:*}, masked" || bad "search by ${pair%%:*} returned $c: $(last | cut -c1-300)"
+done
+last | grep -q "\"phoneMasked\":\"${PHONE2:0:4}•••${PHONE2: -4}\"" && ok "the phone is masked by the server" || bad "no masked phone: $(last | cut -c1-300)"
+c="$(acurl psup GET "/admin/users/$CUST")"
+[ "$c" = 200 ] && ! leaks && last | grep -q '"nationalIdMasked":"••••••' && last | grep -q "$TXREF" && last | grep -q '"activity":null' \
+  && ok "support's user view: every value masked, transactions shown, no audit log" || bad "user view returned $c: $(last | cut -c1-400)"
+grep -qi '^cache-control:.*no-store' "$LOG_DIR/last.headers" && ok "the user view is Cache-Control: no-store" || bad "the user view is cacheable"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$ADM/admin/users/$CUST")" = 401 ] && ok "the user view without a staff session -> 401" || bad "user view reachable without a session"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$J2" "$ADM/admin/users/$CUST")" = 401 ] && ok "a customer's own cookie opens nothing on the admin port" || bad "a customer cookie was accepted by the admin API"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$PUB/admin/users/$CUST")" = 404 ] && ok "support routes are absent on the public port" || bad "public port answered /admin/users"
+
+# reveals
+reveal() { acurl "$1" POST "/admin/users/$CUST/reveal" "$2" "$3"; }
+c="$(reveal psup '{"field":"phone","reason":"verification run"}' "$SUP_TOK")"
+[ "$c" = 403 ] && [ "$(jfield code)" = FORBIDDEN ] && ! leaks && ok "support cannot reveal (403)" || bad "support reveal returned $c: $(last | cut -c1-200)"
+c="$(reveal paud '{"field":"phone","reason":"verification run"}' "$AUD_TOK")"
+[ "$c" = 403 ] && ! leaks && ok "the auditor can view but not reveal (403)" || bad "auditor reveal returned $c"
+c="$(acurl paud GET "/admin/users/$CUST")"; [ "$c" = 200 ] && last | grep -q '"activity":\[' && ok "the auditor views the customer, audit log included" || bad "auditor view returned $c"
+c="$(reveal pcom '{"field":"phone"}' "$COM_TOK")"; [ "$c" = 400 ] && ok "a reveal without a reason -> 400" || bad "reveal without reason returned $c"
+for pair in "phone|$PHONE2|" "nationalId|$NID|" "iban|$IBAN_OWN|,\"bankAccountId\":\"$CBANK\""; do
+  IFS='|' read -r field want extra <<<"$pair"
+  c="$(reveal pcom "{\"field\":\"$field\",\"reason\":\"verification run $S_SUF\"$extra}" "$COM_TOK")"
+  [ "$c" = 200 ] && [ "$(jfield value)" = "$want" ] && ok "compliance reveals $field with a reason" || bad "reveal $field returned $c"
+done
+n="$(ownersql "select count(*) from audit_log where action = 'pii.reveal' and target_id = '$CUST' and after->>'reason' = 'verification run $S_SUF'")"
+[ "$n" = 3 ] && ok "each reveal is in audit_log with its reason ($n rows)" || bad "expected 3 pii.reveal rows, found $n"
+n="$(ownersql "select count(*) from audit_log where actor_kind = 'staff' and (coalesce(after::text,'') || coalesce(before::text,'')) ~ '$PHONE2|$NID|$IBAN_OWN'")"
+[ "$n" = 0 ] && ok "no revealed value is in audit_log" || bad "$n staff audit rows carry a revealed value"
+n="$(ownersql "select count(*) from http_idempotency where scope like 'staff:%' and response_body::text ~ '$PHONE2|$NID|$IBAN_OWN'")"
+[ "$n" = 0 ] && ok "no revealed value is stored for replay" || bad "$n idempotency rows carry a revealed value"
+grep -aqE "$NID|$IBAN_OWN|q=$PHONE2" "$LOG_DIR/server.log" && bad "a revealed value or a search term is in server.log" || ok "no revealed value or search term in server.log"
+
+# a transaction, both sides, read-only
+c="$(acurl psup GET "/admin/transactions/$TXREF")"
+[ "$c" = 200 ] && last | grep -q '"ownerKind":"system"' && last | grep -q '"amountMinor":"-1000"' && last | grep -q "\"userId\":\"$CUST\"" \
+  && ok "support sees both sides of the posting" || bad "admin transaction returned $c: $(last | cut -c1-300)"
+c="$(acurl psup GET /admin/transactions/KF-ZZZZZZZZZZ)"; [ "$c" = 404 ] && ok "an unknown reference -> 404" || bad "unknown ref returned $c"
+c="$(kcall GET "/transactions/$TXREF")"; [ "$c" = 200 ] && ! grep -q system "$LOG_DIR/last.json" && ok "the customer sees their side of it only" || bad "customer transaction returned $c"
+
+# cases
+acurl psup GET /admin/me >/dev/null; SUP_ID="$(sed -n 's/^{"id":"\([^"]*\)".*/\1/p' "$LOG_DIR/last.json")"   # the member's id, not the session's
+DKEY="$(uuid)"; DBODY="{\"userId\":\"$CUST\",\"transactionRef\":\"$TXREF\",\"category\":\"transaction\",\"subject\":\"verification case $S_SUF\"}"
+for i in 1 2; do
+  curl -s -D "$LOG_DIR/case$i.headers" -o "$LOG_DIR/case$i.json" -b "$(ajar psup)" -c "$(ajar psup)" -X POST "$ADM/admin/disputes" -H "Origin: $AORIGIN" -H "x-csrf-token: $SUP_TOK" \
+    -H "Idempotency-Key: $DKEY" -H 'content-type: application/json' -d "$DBODY" >/dev/null
+done
+CASE="$(sed -n 's/.*"dispute":{"id":"\([^"]*\)".*/\1/p' "$LOG_DIR/case1.json")"
+[ -n "$CASE" ] && grep -qi '^idempotent-replayed: true' "$LOG_DIR/case2.headers" && json_same "$LOG_DIR/case1.json" "$LOG_DIR/case2.json" && ok "a case is opened once; the same key replays it" || bad "opening a case: $(head -1 "$LOG_DIR/case1.headers" | tr -d '\r') $(cut -c1-200 "$LOG_DIR/case1.json")"
+n="$(ownersql "select count(*) from disputes where subject = 'verification case $S_SUF'")"; [ "$n" = 1 ] && ok "only one case row exists" || bad "found $n cases"
+c="$(acurl psup PUT "/admin/disputes/$CASE/assignee" "{\"assigneeId\":\"$SUP_ID\"}" "$SUP_TOK")"; [ "$c" = 200 ] && ok "support takes the case" || bad "assign returned $c: $(last | cut -c1-200)"
+c="$(acurl psup POST "/admin/disputes/$CASE/status" '{"from":"open","to":"in_progress"}' "$SUP_TOK")"; [ "$c" = 200 ] && ok "case moved to in_progress" || bad "status change returned $c: $(last | cut -c1-200)"
+c="$(acurl psup POST "/admin/disputes/$CASE/status" '{"from":"open","to":"resolved","note":"stale"}' "$SUP_TOK")"; [ "$c" = 409 ] && [ "$(jfield code)" = DISPUTE_STATE ] && ok "a stale page cannot move the case (409 DISPUTE_STATE)" || bad "stale change returned $c"
+c="$(acurl psup POST "/admin/disputes/$CASE/status" '{"from":"in_progress","to":"resolved"}' "$SUP_TOK")"; [ "$c" = 400 ] && ok "closing without a note -> 400" || bad "close without note returned $c"
+c="$(acurl psup POST "/admin/disputes/$CASE/status" '{"from":"in_progress","to":"resolved","note":"checked"}' "$SUP_TOK")"; [ "$c" = 200 ] && ok "case resolved with a note" || bad "resolve returned $c"
+c="$(acurl paud GET "/admin/disputes/$CASE")"; [ "$c" = 200 ] && ok "the auditor reads the case" || bad "auditor case read returned $c"
+c="$(acurl paud POST "/admin/disputes/$CASE/status" '{"from":"resolved","to":"in_progress","note":"no"}' "$AUD_TOK")"; [ "$c" = 403 ] && ok "the auditor cannot change a case (403)" || bad "auditor status change returned $c"
+! ownersql "update dispute_events set body = 'x'" >/dev/null 2>&1 && ok "even the owner cannot rewrite case history (trigger)" || bad "dispute_events was updated"
+
+# forced logout, across the two listeners through Redis
+c="$(kcall GET /me)"; [ "$c" = 200 ] && ok "the customer's session is alive" || bad "the 10e customer session is gone ($c) before the forced logout"
+c="$(acurl paud DELETE "/admin/users/$CUST/sessions" '{"reason":"verification run"}' "$AUD_TOK")"; [ "$c" = 403 ] && ok "the auditor cannot end sessions (403)" || bad "auditor revoke returned $c"
+c="$(acurl psup DELETE "/admin/users/$CUST/sessions" "{\"reason\":\"verification run $S_SUF\"}" "$SUP_TOK")"
+[ "$c" = 200 ] && last | grep -qE '"revoked":[1-9]' && ok "support signs the customer out everywhere" || bad "revoke returned $c: $(last | cut -c1-200)"
+c="$(kcall GET /me)"; [ "$c" = 401 ] && ok "the customer's cookie stops working on the public port at once" || bad "customer session survived the forced logout ($c)"
+n="$(ownersql "select count(*) from audit_log where action = 'user.sessions_revoked' and target_id = '$CUST' and after->>'reason' = 'verification run $S_SUF'")"
+[ "$n" = 1 ] && ok "the forced logout is in audit_log with its reason" || bad "user.sessions_revoked rows: $n"
+n="$(ownersql "select count(*) from audit_log where action = 'admin.request' and after->'params'->>'id' = '$CUST'")"
+[ "${n:-0}" -ge 3 ] 2>/dev/null && ok "admin.request rows name whose record was read ($n)" || bad "admin.request rows do not name the customer ($n)"
+pre="$(curl -si -X OPTIONS "$ADM/admin/users/$CUST/sessions" -H "Origin: $AORIGIN" -H 'Access-Control-Request-Method: DELETE' -H 'Access-Control-Request-Headers: x-csrf-token,idempotency-key,content-type')"
+echo "$pre" | grep -qi '^access-control-allow-methods:.*DELETE' && ok "CORS (admin): DELETE is allowed" || bad "CORS (admin) does not allow DELETE"
+
+# the same in a real browser against the built panel (admin/e2e-live/support.spec.ts)
+if ss -ltn "sport = :3200" 2>/dev/null | grep -q LISTEN; then
+  bad "port 3200 is still in use, so the staff-panel browser check could not run"
+else
+  ( cd admin && exec node ../node_modules/next/dist/bin/next start -p 3200 >"$LOG_DIR/admin-app-13.log" 2>&1 ) & echo $! >"$LOG_DIR/admin-app-13.pid"
+  ADMAPP13="$(cat "$LOG_DIR/admin-app-13.pid")"; trap 'kill "$SRV" "$ADMAPP13" 2>/dev/null' EXIT
+  for _ in $(seq 1 30); do curl -fs "http://localhost:3200/login" >/dev/null 2>&1 && break; sleep 1; done
+  LIVE_SUPPORT_LOGIN="$SUP_LOGIN" LIVE_SUPPORT_PASSWORD="$SUP_PASS" LIVE_SUPPORT_SECRET="$SUP_SEC" \
+  LIVE_COMPLIANCE_LOGIN="$COM_LOGIN" LIVE_COMPLIANCE_PASSWORD="$COM_PASS" LIVE_COMPLIANCE_SECRET="$COM_SEC" \
+  LIVE_CUSTOMER_PHONE="$PHONE2" LIVE_TX_REF="$TXREF" LIVE_ADMIN_URL="http://localhost:3200" \
+    check "staff panel in a real browser (find by phone, masked, transaction, reveal with a reason; about 1.5 min)" \
+    bash -c "cd admin && npx playwright test -c playwright.live.config.ts support.spec.ts"
+  kill "$ADMAPP13" 2>/dev/null; trap 'kill "$SRV" 2>/dev/null' EXIT
+fi
+if grep -aqE "$S_ROOT_PASS|$SUP_PASS|$COM_PASS|$SUP_SEC|$COM_SEC" "$LOG_DIR/server.log"; then bad "a Phase 13 staff password or secret is in server.log"; else ok "no Phase 13 staff secrets in server.log"; fi
 
 kill "$SRV" 2>/dev/null
 for _ in $(seq 1 30); do kill -0 "$SRV" 2>/dev/null || break; sleep 0.5; done

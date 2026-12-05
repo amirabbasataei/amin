@@ -66,6 +66,18 @@ export class WalletService {
     return buildWallet(ctx, rows);
   }
 
+  /** The rules context, totals, holdings and pockets from one pass (the staff panel's user view). */
+  async overview(user: Pick<AuthContext, "userId" | "ownerId">) {
+    const context = await this.policy.loadContext(user.userId, user.ownerId);
+    const pockets = await this.pocketRows(this.db, user.ownerId);
+    const rows = await this.holdingRows(this.db, user.ownerId);
+    return {
+      context,
+      ...buildWallet(context, rows),
+      pockets: pockets.map((p) => toPocketView(context, p, rows)),
+    };
+  }
+
   async pockets(user: AuthContext) {
     return { pockets: await this.pocketViews(user) };
   }
@@ -78,14 +90,20 @@ export class WalletService {
 
   private async pocketViews(user: AuthContext, onlyId?: string, db: Queryable = this.db) {
     const ctx = await this.policy.loadContext(user.userId, user.ownerId, db);
-    const pockets = await db.query<PocketRow>(
+    const pockets = await this.pocketRows(db, user.ownerId, onlyId);
+    const holdings = await this.holdingRows(db, user.ownerId);
+    return pockets.map((p) => toPocketView(ctx, p, holdings));
+  }
+
+  /** The owner's pockets in display order: the default ones first. */
+  private async pocketRows(db: Queryable, ownerId: string, onlyId?: string): Promise<PocketRow[]> {
+    const res = await db.query<PocketRow>(
       `SELECT ${POCKET_COLUMNS} FROM pockets
         WHERE owner_id = $1 AND ($3::uuid IS NULL OR id = $3)
         ORDER BY (kind <> 'system'), array_position($2::text[], code), created_at, id`,
-      [user.ownerId, DEFAULT_POCKETS.map((p) => p.code), onlyId ?? null],
+      [ownerId, DEFAULT_POCKETS.map((p) => p.code), onlyId ?? null],
     );
-    const holdings = await this.holdingRows(db, user.ownerId);
-    return pockets.rows.map((p) => toPocketView(ctx, p, holdings));
+    return res.rows;
   }
 }
 

@@ -8,6 +8,7 @@ import { PG_POOL } from "../src/database/database.module";
 import { FakeSmsSender, SmsSender } from "../src/identity/sms/sms-sender";
 import { PublicModule } from "../src/public/public.module";
 import { Clock, FakeClock } from "../src/platform/clock/clock";
+import { KV_STORE, type KvStore } from "../src/platform/kv/kv";
 import { platformConfig, type Audience } from "../src/platform/platform.config";
 import { BullJobQueue } from "../src/platform/queue/bull-queue";
 import { InMemoryQueue } from "../src/platform/queue/queue";
@@ -53,6 +54,10 @@ export interface TestAppOptions {
   redisUrl?: string;
   /** Keep the system clock instead of the fake one (`clock` then does not drive the app). */
   realClock?: boolean;
+  /** Share one fake clock between two apps (for example the public and the admin listener). */
+  clock?: FakeClock;
+  /** Share one key-value store between two apps, as production shares Redis (sessions seen from both). */
+  kv?: KvStore;
 }
 
 /**
@@ -64,13 +69,13 @@ export async function createTestApp(
   options: TestAppOptions = {},
 ): Promise<TestApp> {
   const env = testEnv(options.env);
-  const clock = new FakeClock("2026-06-01T08:00:00.000Z");
+  const clock = options.clock ?? new FakeClock("2026-06-01T08:00:00.000Z");
   const queue = new InMemoryQueue();
   const db: PoolLike = options.db ?? new NoDb();
   const sms = new FakeSmsSender(platformConfig(audience, env));
 
   const root = audience === "admin" ? AdminModule.forRoot(env) : PublicModule.forRoot(env);
-  const builder = Test.createTestingModule({
+  let builder = Test.createTestingModule({
     imports: [root, ...(options.withTestRoutes && audience === "public" ? [TestRoutesModule] : [])],
   })
     .overrideProvider(PG_POOL)
@@ -81,6 +86,7 @@ export async function createTestApp(
     .useValue(queue)
     .overrideProvider(SmsSender)
     .useValue(sms);
+  if (options.kv) builder = builder.overrideProvider(KV_STORE).useValue(options.kv);
   // The browser-driven check (`test/live-server.ts`) needs time to pass by itself.
   const moduleRef = await (
     options.realClock ? builder : builder.overrideProvider(Clock).useValue(clock)
