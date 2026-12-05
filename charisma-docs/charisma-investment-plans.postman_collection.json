@@ -1,0 +1,2877 @@
+{
+  "info": {
+    "_postman_id": "ef434f89-f76f-49d5-9582-12911eec914e",
+    "name": "💰طرح های سرمایه گذاری کاریزما",
+    "description": "<img src=\"https://content.pstmn.io/9969ab83-2044-425c-8b77-047ae1973383/RiBVbnRpdGxlZC0xLTAyLnBuZw==\" alt=\"بـــه%20نـــــــــــــــــام%20رحمـــــــــــــــــــــــان\" width=\"194\" height=\"109\">\n\n## مقدمه\n\nسرویس های طرح های سرمایه گذاری کاریزما\n\n_آخرین بروزرسانی 1404/05/26 \\[واحد محصول\\]_\n\n## توضیحات کلی\n\nفیلد اجباری در Header سرویس ها\n\nفیلدی تحت عنوان x-agent-id در هدر تمامی درخواستهای ارسالی باید ست شود تا سیستم بتواند تننت مورد نظر را تشخیص و در همان ثبت نماید، هر استفاده کنند مجاز به ثبت درخواست در تننت خود می باشد.  \nمقدار این فیلد در اختیار استفاده کننده سرویس قرار میگیرد.\n\n### استفاده از **TraceID** در درخواست‌های سرویس سرمایه‌گذاری\n\n### در تمامی درخواست‌هایی که به منظور:\n\n- ایجاد حساب جدید\n    \n- افزایش سرمایه\n    \n- کاهش سرمایه\n    \n\nارسال می‌شوند، لازم است فیلدی با نام **TraceID** مقداردهی گردد. این شناسه باید **به‌صورت یکتا** برای هر درخواست ایجاد شود.\n\nبرای تولید این شناسه، می‌توانید از سرویس اختصاصی **کد یکتای سفارش** استفاده کرده و مقدار دریافتی را در فیلد مربوط به TraceID ارسال نمایید.  \nبرای تولید کدیکتا میتوانید از این سرویس استفاده نمایید:  \n[https://go.postman.co/charisma-5615/workspace/charisma/documentation/4093023-ef434f89-f76f-49d5-9582-12911eec914e?entity=request-fd141a15-a9a6-48cd-ac3a-ae0bfda05099](https://go.postman.co/charisma-5615/workspace/charisma/documentation/4093023-ef434f89-f76f-49d5-9582-12911eec914e?entity=request-fd141a15-a9a6-48cd-ac3a-ae0bfda05099)\n\n### کاربرد TraceID در ثبت و پیگیری مبادلات مالی\n\nهمچنین صروری است که مقدار TraceID در اطلاعات مربوط به **پرداخت‌های بانکی** نیز ثبت شود (در فیلدی مشخص طبق مستندات فنی). این شناسه در فرآیند **پیگیری و تطبیق مبادلات مالی** نقش کلیدی داشته و وجود آن برای بررسی‌های بعدی الزامی است.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "46703428",
+    "_collection_link": "https://go.postman.co/collection/4093023-ef434f89-f76f-49d5-9582-12911eec914e?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "سرویس‌های عملیاتی",
+      "item": [
+        {
+          "name": "ایجاد حساب 👤",
+          "item": [
+            {
+              "name": "ایجاد حساب بدون نیاز به پرداخت",
+              "item": [
+                {
+                  "name": "/api/order/buy/direct",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"address\": \"<string>\",\n  \"birthDate\": \"<date>\",\n  \"nationalCode\": \"<string>\",\n  \"planTypeAliasName\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"age\": \"<integer>\",\n  \"coefficient\": \"<integer>\",\n  \"coverageAliasName\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/buy/direct",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "buy",
+                        "direct"
+                      ]
+                    },
+                    "description": "| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `address` | متن | اختیاری | آدرس محل سکونت کاربر |\n| `birthDate` | تاریخ | \\* | تاریخ تولد کاربر به فرمت `YYYY-MM-DD` |\n| `nationalCode` | متن | \\* | کد ملی کاربر |\n| `planTypeAliasName` | متن | \\* | نام طرح سرمایه‌گذاری |\n| `traceId` | عدد صحیح | \\* | کد یکتای سفارش |\n| `age` | عدد صحیح | (صفر ارسال شود) | سن کاربر |\n| `coefficient` | عدد صحیح | (صفر ارسال شود) | ضریب خاص (در صورت نیاز) |\n| `coverageAliasName` | متن | (صفر ارسال شود) | نوع پوشش یا خدمت مرتبط با طرح |\n| `description` | متن | اختیاری | توضیحات اضافی |\n| `postalCode` | متن | اجباری | کد پستی |"
+                  },
+                  "response": [
+                    {
+                      "name": "OK",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Accept",
+                            "value": "text/plain"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"address\": \"<string>\",\n  \"birthDate\": \"<date>\",\n  \"nationalCode\": \"<string>\",\n  \"planTypeAliasName\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"age\": \"<integer>\",\n  \"coefficient\": \"<integer>\",\n  \"coverageAliasName\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "/api/order/buy/direct",
+                          "path": [
+                            "api",
+                            "order",
+                            "buy",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "_postman_previewlanguage": "json",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "cookie": [],
+                      "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": {\n    \"id\": \"<uuid>\",\n    \"traceId\": \"<long>\",\n    \"isRepeated\": \"<boolean>\"\n  }\n}"
+                    },
+                    {
+                      "name": "Unauthorized, (bearer {token})",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"address\": \"<string>\",\n  \"birthDate\": \"<date>\",\n  \"nationalCode\": \"<string>\",\n  \"planTypeAliasName\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"age\": \"<integer>\",\n  \"coefficient\": \"<integer>\",\n  \"coverageAliasName\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/buy/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "buy",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Unauthorized",
+                      "code": 401,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    },
+                    {
+                      "name": "Forbidden, You need a role or do not own the data",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"address\": \"<string>\",\n  \"birthDate\": \"<date>\",\n  \"nationalCode\": \"<string>\",\n  \"planTypeAliasName\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"age\": \"<integer>\",\n  \"coefficient\": \"<integer>\",\n  \"coverageAliasName\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/buy/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "buy",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    }
+                  ]
+                }
+              ],
+              "description": "### دریافت (PolicyID)\n\nاین سرویس در مواردی استفاده می‌شود که بخواهیم برای یک **مشتری**، بدون نیاز به ثبت پرداخت اولیه، یک **PolicyID** ایجاد کنیم. این شناسه معرّف حساب سرمایه‌گذاری فرد در یک **طرح خاص** بوده و مبنای تمامی عملیات آتی (افزایش یا کاهش سرمایه) خواهد بود.\n\nکاربرد این سرویس معمولاً در سناریوهایی است که:\n\n- نیاز به صدور پیش‌دستانه PolicyID برای کاربر وجود دارد\n    \n- فرآیند سرمایه‌گذاری در مرحله بعدی یا از طریق روش‌های جایگزین انجام خواهد شد\n    \n\n### تفاوت با ایجاد Policy به‌همراه سرمایه‌گذاری اولیه\n\nدر کنار این سرویس، **سرویس دیگری نیز وجود دارد** که در هنگام اولین خرید مشتری در یک طرح خاص، **همزمان عملیات صدور PolicyID و ثبت مبلغ سرمایه‌گذاری اولیه را به‌صورت یکپارچه انجام می‌دهد**.\n\nاستفاده از هریک از این دو روش، بسته به سناریوی عملیاتی و مدل کاربری شما قابل انتخاب است:\n\n| سناریو | سرویس مناسب |\n| --- | --- |\n| صدور حساب بدون پرداخت اولیه | تولید کد پالیسی (سرویس جاری) |\n| خرید و سرمایه‌گذاری اولیه همزمان | سرویس ترکیبی صدور Policy و سرمایه‌گذاری |"
+            },
+            {
+              "name": "ایجاد حساب با پرداخت",
+              "item": [
+                {
+                  "name": "/api/order/buy",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "accept",
+                        "value": "text/plain"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"age\": 0, \n  \"amount\": 0, \n  \"coefficient\": 0,\n  \"coverageAliasName\": \"string\",\n  \"description\": \"string\",\n  \"traceId\": 0, \n  \"nationalCode\": \"string\",\n  \"planTypeAliasName\": \"string\"\n  \"birthDate\": \"2025-02-26\",\n  \"callbackUrl\": \"string\",\n  \"address\": \"string\", \n  \"phoneNumber\": \"string\",\n  \"utm\": \"string\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/buy",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "buy"
+                      ]
+                    },
+                    "description": "| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `age` | عدد | (خالی ارسال شود) | سن کاربر |\n| `amount` | عدد | \\* | مبلغ اولیه سرمایه‌گذاری (به ریال) |\n| `coefficient` | عدد | (خالی ارسال شود) | ضریب خاص (در صورت نیاز – بسته به نوع طرح) |\n| `coverageAliasName` | متن | (خالی ارسال شود) | نوع پوشش یا خدمت اضافی مرتبط با طرح (اختیاری) |\n| `description` | متن | اختیاری | توضیحات اضافه (اختیاری – قابل استفاده در لاگ یا داشبورد) |\n| `traceId` | عدد | \\* | کد یکتای سفارش – باید از سرویس `/api/trace/new-id` دریافت شود |\n| `nationalCode` | متن | \\* | کد ملی کاربر |\n| `planTypeAliasName` | متن | \\* | نام طرح سرمایه‌گذاری؛ مقادیر مجاز نمونه:`Silver`, `Gold`, `FixedIncome`,... |\n| `birthDate` | تاریخ | \\* | تاریخ تولد کاربر به فرمت `YYYY-MM-DD` |\n| `callbackUrl` | متن | \\* | آدرس بازگشتی بعد از پرداخت موفق از درگاه |\n| `address` | متن | اختیاری | آدرس محل سکونت کاربر |\n| `phoneNumber` | متن | اختیاری | شماره تماس کاربر |\n| `utm` | متن | اختیاری | اطلاعات UTM برای ردیابی منبع ورودی |\n| `postalCode` | متن | اجباری | کد پستی |"
+                  },
+                  "response": []
+                }
+              ],
+              "description": "### سرویس ایجاد Policy به‌همراه سرمایه‌گذاری اولیه\n\nاین سرویس به‌صورت یکپارچه، فرآیند **ایجاد حساب سرمایه‌گذاری (PolicyID)** و **ثبت مبلغ اولیه سرمایه‌گذاری** را به‌طور همزمان انجام می‌دهد. این روش زمانی استفاده می‌شود که کاربر برای اولین‌بار در یک طرح مشخص اقدام به سرمایه‌گذاری می‌کند و نیازی به صدور جداگانه‌ی PolicyID قبل از پرداخت وجود ندارد.\n\n### نحوه عملکرد\n\nهنگام فراخوانی این سرویس، اطلاعات زیر باید ارسال شود:\n\n- مشخصات هویتی کاربر (مانند کد ملی)\n    \n- نوع طرح سرمایه‌گذاری (مثلاً طلا، درآمد ثابت و ...)\n    \n- مبلغ سرمایه‌گذاری اولیه\n    \n- TraceID یکتا (دریافتی از سرویس کد یکتای سفارش)\n    \n\nدر صورت موفقیت‌آمیز بودن عملیات، سیستم به‌صورت همزمان:\n\n1. یک **PolicyID یکتا** برای کاربر و طرح مشخص ایجاد می‌کند\n    \n2. مبلغ سرمایه‌گذاری اولیه را در حساب ثبت کرده و موجودی حساب را به‌روزرسانی می‌نماید\n    \n\n### نکات مهم:\n\n- در صورتی که برای کد ملی و طرح مربوطه قبلاً PolicyID ایجاد شده باشد، این سرویس نباید مجدداً اجرا شود.\n    \n- PolicyID ایجادشده باید در تمام درخواست‌های آتی مربوط به افزایش یا کاهش سرمایه استفاده شود.\n    \n- وجود TraceID معتبر الزامی است و برای پیگیری و تطبیق اطلاعات استفاده می‌شود."
+            }
+          ],
+          "description": "### ایجاد حساب کاربری\n\nبرای هر **کد ملی**، باید به ازای هر **طرح سرمایه‌گذاری** (مانند _طرح طلا_ یا _طرح درآمد ثابت_) یک حساب مجزا در سیستم ایجاد شود.\n\nبه‌عبارت دیگر، هر فرد ممکن است چندین حساب مستقل بر اساس نوع طرح داشته باشد. تمامی عملیات مرتبط با **افزایش** یا **کاهش سرمایه**، صرفاً باید روی این حساب خاص (مرتبط با همان طرح فرد) انجام شود.\n\n### خروجی سرویس\n\nخروجی این سرویس یک شناسه منحصربه‌فرد است که با استعلام این کد میتوانید شناسه یکتا طرح برای فرد را تحت عنوان **PolicyID** است.\n\nاین **PolicyID**:\n\n- به‌صورت **یونیک** برای هر فرد در یک طرح، صادر می‌شود\n    \n- صرفاً باید برای همان فرد و همان طرح در تمامی درخواست‌های آتی استفاده شود\n    \n- در سرویس‌های مرتبط با افزایش یا کاهش سرمایه به عنوان مرجع حساب سرمایه‌گذاری استفاده خواهد شد\n    \n- به صورت پیش فرض هر فرد در هر طرح یک شناسه PolicyID دارد، مگر در شرایط استثنا\n    \n\n**توجه:**\n\n\\*دریافت PolicyID با توجه به فرآیند احراز هویت های مختلف ممکن است دقایقی طول بکشد.  \n\\*کد پستی وارد شده با کد ملی کاربر از سامانه املاک و اسکان استعلام میگردد، در صورتی که عدم تطابق یا خطا در سرویس داشته باشیم، خطای متناظر در خروجی سرویس دریافت نمایش داده می شود."
+        },
+        {
+          "name": "افزایش سرمایه 💸",
+          "item": [
+            {
+              "name": "بدون درگاه پرداخت",
+              "item": [
+                {
+                  "name": "/api/order/increase/direct",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/increase/direct",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "increase",
+                        "direct"
+                      ]
+                    },
+                    "description": "| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `amount` | عدد | \\* | مبلغ افزایش سرمایه (به ریال) |\n| `policyId` | عدد صحیح | \\* | شناسه PolicyID صادرشده برای طرح موردنظر |\n| `receiptDate` | تاریخ-زمان | \\* | تاریخ ثبت پرداخت (با دقت زمانی، به فرمت ISO یا `YYYY-MM-DDTHH:mm:ss`) |\n| `receiptNumber` | متن | \\* | شماره مرجع پرداخت (فیش، حواله، شماره داخلی و ...) |\n| `traceId` | عدد صحیح | \\* | شناسه یکتای سفارش (TraceID) جهت پیگیری |\n| `description` | متن | اختیاری | توضیحات اختیاری مربوط به افزایش سرمایه |\n\n### نکات\n\n- `traceId` باید از سرویس `/api/trace/new-id` دریافت شده باشد و در هر ثبت یکتا باشد.\n    \n- `receiptNumber` نقش کلیدی در تطبیق اسناد مالی دارد، حتی اگر پرداخت از مسیر داخلی انجام شده باشد.\n    \n- این سرویس صرفاً برای مواقعی استفاده شود که پرداخت خارج از سامانه یا به‌صورت دستی انجام شده باشد."
+                  },
+                  "response": [
+                    {
+                      "name": "OK",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Accept",
+                            "value": "text/plain"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "/api/order/increase/direct",
+                          "path": [
+                            "api",
+                            "order",
+                            "increase",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "_postman_previewlanguage": "json",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "cookie": [],
+                      "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": {\n    \"id\": \"<uuid>\",\n    \"traceId\": \"<long>\",\n    \"isRepeated\": \"<boolean>\"\n  }\n}"
+                    },
+                    {
+                      "name": "Unauthorized, (bearer {token})",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/increase/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "increase",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Unauthorized",
+                      "code": 401,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    },
+                    {
+                      "name": "Forbidden, You need a role or do not own the data",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/increase/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "increase",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    }
+                  ]
+                }
+              ],
+              "description": "این سرویس برای مواقعی استفاده می‌شود که پرداخت قبلاً از طریق روش‌های دیگر انجام شده (مانند پرداخت داخلی ...) و تنها نیاز است سند افزایش سرمایه در سیستم ثبت شود.\n\nدر این حالت، نیازی به هدایت کاربر به درگاه بانکی نیست و موجودی سرمایه‌گذاری کاربر مستقیماً روی PolicyID مربوطه افزایش می‌یابد."
+            },
+            {
+              "name": "با درگاه پرداخت آنلاین/ثبت فیش",
+              "item": [
+                {
+                  "name": "/api/order/increase",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"callbackUrl\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/increase",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "increase"
+                      ]
+                    },
+                    "description": "| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `amount` | عدد اعشاری | \\* | مبلغ افزایش سرمایه (به ریال) |\n| `policyId` | عدد صحیح | \\* | شناسه PolicyID قبلاً صادرشده برای طرح مربوطه |\n| `traceId` | عدد صحیح | \\* | کد یکتای سفارش – باید از سرویس `/api/trace/new-id` دریافت شده باشد |\n| `description` | متن | اختیاری | توضیحات اختیاری (برای لاگ‌ها یا نمایش به کاربر) |\n| `callbackUrl` | متن | \\* | آدرسی که پس از پرداخت موفق کاربر به آن بازگردانده می‌شود |"
+                  },
+                  "response": [
+                    {
+                      "name": "OK",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Accept",
+                            "value": "text/plain"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "/api/order/increase/direct",
+                          "path": [
+                            "api",
+                            "order",
+                            "increase",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "_postman_previewlanguage": "json",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "cookie": [],
+                      "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": {\n    \"id\": \"<uuid>\",\n    \"traceId\": \"<long>\",\n    \"isRepeated\": \"<boolean>\"\n  }\n}"
+                    },
+                    {
+                      "name": "Unauthorized, (bearer {token})",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/increase/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "increase",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Unauthorized",
+                      "code": 401,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    },
+                    {
+                      "name": "Forbidden, You need a role or do not own the data",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/increase/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "increase",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    }
+                  ]
+                }
+              ],
+              "description": "این سرویس برای **افزایش سرمایه از طریق پرداخت مستقیم و آنلاین و یا ثبت فیش** طراحی شده است. در این روش، کاربر پس از ارسال اطلاعات، به درگاه پرداخت بانکی هدایت شده و پس از پرداخت موفق، موجودی حساب سرمایه‌گذاری (PolicyID) به میزان مبلغ مشخص‌شده افزایش می‌یابد. ملاک زمان تراکنش هنگام بازگشت از درگاه پرداخت می باشد."
+            }
+          ],
+          "description": "عملیات افزایش سرمایه به‌معنای اضافه‌کردن مبلغ جدید به حساب سرمایه‌گذاری موجود کاربر در یک طرح خاص است. این عملیات روی یک **PolicyID** مشخص انجام می‌شود که قبلاً برای کاربر و طرح مربوطه ایجاد شده است.\n\n### حالت‌های افزایش سرمایه\n\nفرآیند افزایش سرمایه به دو روش قابل انجام است:\n\n---\n\n### ۱. افزایش سرمایه با پرداخت آنلاین (درگاه مستقیم)\n\nدر این روش، کاربر از طریق درگاه بانکی اقدام به پرداخت می‌کند و پس از پرداخت موفق، مبلغ به حساب سرمایه‌گذاری او اضافه می‌شود.\n\n#### مراحل کلی:\n\n1. فراخوانی سرویس افزایش سرمایه با اطلاعات لازم (PolicyID، مبلغ، TraceID و ...)\n    \n2. دریافت لینک درگاه پرداخت (`paymentUrl`)\n    \n3. انتقال کاربر به درگاه برای پرداخت آنلاین\n    \n4. بازگشت به سامانه از طریق `callbackUrl` پس از پرداخت موفق\n    \n5. ثبت نهایی افزایش سرمایه روی PolicyID\n    \n\n#### کاربرد:\n\n- برای افزایش سریع سرمایه توسط خود کاربر\n    \n- مناسب برای استفاده در اپلیکیشن‌ها و سامانه‌های آنلاین\n    \n\n---\n\n### ۲. افزایش سرمایه با پرداخت انجام‌شده (ثبت دستی یا سیستمی)\n\nدر این روش، پرداخت قبلاً به روش دیگری انجام شده (مثلاً پرداخت داخلی یا ....) و فقط کافی است **سند افزایش سرمایه** در سیستم ثبت شود.\n\n#### مراحل کلی:\n\n1. دریافت اطلاعات پرداخت از کاربر یا سیستم مالی (مبلغ، تاریخ، شناسه پرداخت، ...)\n    \n2. فراخوانی سرویس ثبت افزایش سرمایه بدون نیاز به درگاه\n    \n3. افزایش موجودی حساب سرمایه‌گذاری به‌صورت مستقیم در سیستم\n    \n\n#### کاربرد:\n\n- مناسب برای پرداخت‌های غیرمستقیم یا آفلاین\n    \n\n---\n\n### نکات:\n\n- **PolicyID** باید از قبل برای کاربر و طرح مربوطه صادر شده باشد.\n    \n- **TraceID** در هر درخواست الزامی است و برای تطبیق و شفافیت در سوابق استفاده می‌شود.\n    \n- ثبت افزایش سرمایه باید به‌صورت دقیق و با تاریخ صحیح انجام شود."
+        },
+        {
+          "name": "برداشت سرمایه 💔",
+          "item": [
+            {
+              "name": "برداشت مستقیم",
+              "item": [
+                {
+                  "name": "/api/order/decrease/direct",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/decrease/direct",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "decrease",
+                        "direct"
+                      ]
+                    },
+                    "description": "| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `amount` | عدد اعشاری | \\* | مبلغ برداشت‌شده (به ریال) |\n| `policyId` | عدد صحیح | \\* | شناسه PolicyID مربوط به حساب سرمایه‌گذاری کاربر |\n| `receiptDate` | تاریخ‌زمان | \\* | تاریخ پرداخت (به فرمت ISO، مثلاً `YYYY-MM-DDTHH:mm:ss`) |\n| `traceId` | عدد صحیح | \\* | شناسه یکتای سفارش – دریافت‌شده از `/api/trace/new-id` |\n| `description` | متن | اختیاری | توضیحات ثبت‌برداشت (مثلاً شماره سند مالی یا توضیح پرداخت) |\n\n### نکات مهم\n\n- **مقدار** **`amount`** **نباید بیشتر از مقدار قابل برداشت (**revokableAmount**) باشد.**\n    \n    قبل از فراخوانی این سرویس می‌توان از سرویس /api/order/revokable-amount برای بررسی سقف مجاز استفاده کرد.\n    \n- `traceId` باید در هر درخواست منحصربه‌فرد باشد و نقش کلیدی در مغایرت‌گیری دارد.\n    \n- این سرویس وضعیت برداشت را به‌صورت مستقیم «پرداخت‌شده» ثبت می‌کند و نیازی به تایید یا تسویه مجدد ندارد.\n    \n- در صورت بروز خطا یا عدم مطابقت، از ثبت عملیات مالی خودداری شود."
+                  },
+                  "response": [
+                    {
+                      "name": "OK",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Accept",
+                            "value": "text/plain"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "/api/order/decrease/direct",
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "_postman_previewlanguage": "json",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "cookie": [],
+                      "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": {\n    \"id\": \"<uuid>\",\n    \"traceId\": \"<long>\",\n    \"isRepeated\": \"<boolean>\"\n  }\n}"
+                    },
+                    {
+                      "name": "Unauthorized, (bearer {token})",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Unauthorized",
+                      "code": 401,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    },
+                    {
+                      "name": "Forbidden, You need a role or do not own the data",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    }
+                  ]
+                }
+              ],
+              "description": "(ثبت برداشت پس از پرداخت توسط اپلیکیشن یا بیزینس)\n\nاین سرویس زمانی استفاده می‌شود که مبلغ برداشت‌شده **قبلاً به کاربر پرداخت شده** و فقط نیاز است سند کاهش سرمایه در سیستم سرمایه‌گذاری ثبت شود.  \n  \nپرداخت توسط تیم مالی یا سیستم اجرایی خارج از این سرویس انجام شده است و این API صرفاً برای ثبت رسمی و به‌روزرسانی وضعیت موجودی کاربر استفاده می‌شود."
+            },
+            {
+              "name": "برداشت غیرمستقیم (پرداخت کاریزما)",
+              "item": [
+                {
+                  "name": "/api/order/decrease",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"bankAccountNumber\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"phoneNumber\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/decrease",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "decrease"
+                      ]
+                    },
+                    "description": "| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `amount` | عدد اعشاری | \\* | مبلغ درخواستی برای برداشت (به ریال) |\n| `policyId` | عدد صحیح | \\* | شناسه PolicyID مربوط به طرح کاربر |\n| `bankAccountNumber` | متن | \\* | شماره حساب بانکی برای واریز مبلغ (شبا) |\n| `phoneNumber` | متن | بستگی به بیزینس دارد | شماره موبایل کاربر برای ارسال کد |\n| `traceId` | عدد صحیح | \\* | کد یکتای سفارش – باید از `/api/trace/new-id` دریافت شود |\n| `description` | متن | اختیاری | توضیحات مربوط به برداشت (اختیاری) |\n\nنکات مهم\n\n- در صورتی که سرویس گیرنده OTP پرداخت را نیاز نداشته باشد در صورت توافق این ویژگی غیر فعال شده و شماره موبایل در ورودی سرویس اختیاری خواهد بود.\n    \n- **مقدار** **`amount`** **نباید بیشتر از مقدار قابل برداشت (**revokableAmount**) باشد.**\n    \n    قبل از فراخوانی این سرویس می‌توان از سرویس /api/order/revokable-amount برای بررسی سقف مجاز استفاده کرد.\n    \n- `traceId` باید در هر درخواست منحصربه‌فرد باشد و نقش کلیدی در مغایرت‌گیری دارد.\n    \n- در صورت بروز خطا یا عدم مطابقت، از ثبت عملیات مالی خودداری شود.\n    \n- **پرداخت به‌صورت دستی توسط تیم مالی کاریزما** انجام می‌شود. که در حال حاضر روزانه در سه نوبت پرداخت می شود که بعد از پرداخت وارد سیکل ساتنا یا پایای بانکی می شود (بدون تعطیلی)"
+                  },
+                  "response": [
+                    {
+                      "name": "OK",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Accept",
+                            "value": "text/plain"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "/api/order/decrease/direct",
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "_postman_previewlanguage": "json",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "cookie": [],
+                      "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": {\n    \"id\": \"<uuid>\",\n    \"traceId\": \"<long>\",\n    \"isRepeated\": \"<boolean>\"\n  }\n}"
+                    },
+                    {
+                      "name": "Unauthorized, (bearer {token})",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Unauthorized",
+                      "code": 401,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    },
+                    {
+                      "name": "Forbidden, You need a role or do not own the data",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    }
+                  ]
+                },
+                {
+                  "name": "/api/order/decrease/verify",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"orderId\": \"<string>\",\n  \"otp\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/decrease",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "decrease"
+                      ]
+                    },
+                    "description": "این سرویس برای **تأیید نهایی برداشت سرمایه** طراحی شده است.  \nپس از ثبت درخواست برداشت (غیرمستقیم) توسط کاربر، یک پیامک حاوی کد یک‌بارمصرف (OTP) برای او ارسال می‌شود. برای ادامه‌ی فرآیند و ثبت رسمی برداشت، کاربر باید OTP را از طریق این سرویس ارسال کند تا درخواست تأیید و نهایی شود.  \nStartFragment\n\n| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `orderId` | متن | \\* | شناسه‌ی درخواست برداشت ثبت‌شده (دریافت‌شده از پاسخ سرویس برداشت غیرمستقیم) |\n| `otp` | متن | \\* | کد یک‌بارمصرف ارسال‌شده به شماره تلفن کاربر |\n\n### نکات مهم\n\n- این سرویس **برای برداشت‌های غیرمستقیم** که نیاز به تأیید کاربر دارند استفاده می‌شود.\n    \n- بدون تأیید از طریق این سرویس، عملیات برداشت ثبت نهایی نمی‌شود."
+                  },
+                  "response": [
+                    {
+                      "name": "Unauthorized, (bearer {token})",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Unauthorized",
+                      "code": 401,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    },
+                    {
+                      "name": "Forbidden, You need a role or do not own the data",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    }
+                  ]
+                },
+                {
+                  "name": "/api/order/decrease/{orderId}/resend-otp",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"orderId\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/decrease/{orderId}/resend-otp",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "decrease",
+                        "{orderId}",
+                        "resend-otp"
+                      ]
+                    },
+                    "description": "براس ارسال مجدد کد یک‌بارمصرف (OTP) می توانید از این سرویس استفاده نمایید.  \nبرای تطابق شناسه وارد شده لازم است کد ملی کاربر در بادی سرویس ارسال گردد.  \nStartFragment\n\n| فیلد | نوع داده | اجباری/اختیاری | توضیح |\n| --- | --- | --- | --- |\n| `orderId` | متن | \\* | شناسه‌ی درخواست برداشت ثبت‌شده (دریافت‌شده از پاسخ سرویس برداشت غیرمستقیم) |\n| `nationalCode` | متن | \\* (body) | کد ملی کاربر (body) |\n\n### نکات مهم\n\n- این سرویس **برای برداشت‌های غیرمستقیم** که نیاز به تأیید کاربر دارند استفاده می‌شود."
+                  },
+                  "response": [
+                    {
+                      "name": "Unauthorized, (bearer {token})",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Unauthorized",
+                      "code": 401,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    },
+                    {
+                      "name": "Forbidden, You need a role or do not own the data",
+                      "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          },
+                          {
+                            "key": "Authorization",
+                            "value": "<API Key>",
+                            "description": "Added as a part of security scheme: apikey"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                          "options": {
+                            "raw": {
+                              "headerFamily": "json",
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "url": {
+                          "raw": "{{baseUrl}}/api/order/decrease/direct",
+                          "host": [
+                            "{{baseUrl}}"
+                          ],
+                          "path": [
+                            "api",
+                            "order",
+                            "decrease",
+                            "direct"
+                          ]
+                        }
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "_postman_previewlanguage": "text",
+                      "header": [],
+                      "cookie": [],
+                      "body": ""
+                    }
+                  ]
+                }
+              ],
+              "description": "(ثبت درخواست برداشت در انتظار پرداخت توسط تیم مالی)\n\nاین سرویس زمانی استفاده می‌شود که کاربر قصد برداشت از سرمایه خود را دارد، اما **پرداخت نهایی توسط تیم مالی کاریزما انجام می‌شود**.  \nدر این سرویس کد OTP برای کاربر ارسال می شود که با سرویس تایید کد این درخواست نهایی و ثبت می گردد.  \nخروجی این سرویس شناسه سفارش یکتا می باشد که در سرویس تایید OTP استفاده می شود.  \nدر این روش، فقط درخواست برداشت ثبت می‌شود و مبلغ هنوز پرداخت نشده است. فرآیند بررسی و انتقال وجه در مراحل بعدی انجام خواهد شد."
+            }
+          ],
+          "description": "برداشت از سرمایه یعنی کاهش موجودی حساب سرمایه‌گذاری (PolicyID) کاربر در یک طرح مشخص، به‌میزان مبلغی که او درخواست می‌دهد. این عملیات به‌صورت **کنترل‌شده و با محدودیت بر اساس دارایی واقعی** انجام می‌شود.  \nحالت‌های برداشت:\n\n---\n\n### ۱. درخواست برداشت (پرداخت توسط تیم مالی کاریزما)\n\nدر این مدل، فقط **درخواست برداشت** ثبت می‌شود و مبلغ به‌صورت خودکار به حساب کاربر واریز نمی‌گردد. این درخواست وارد صف بررسی تیم مالی شده و پس از تایید، عملیات پرداخت از طریق کانال‌های مالی مجموعه (مثلاً واریز به حساب کاربر) انجام خواهد شد.\n\n#### ویژگی‌ها:\n\n- **پرداخت به‌صورت دستی توسط تیم مالی** انجام می‌شود. که در حال حاضر روزانه در سه نوبت پرداخت می شود که بعد از پرداخت وارد سیکل ساتنا یا پایای بانکی می شود (بدون تعطیلی)\n    \n- سرویس فقط نقش ثبت و مدیریت درخواست را دارد.\n    \n\n#### کاربرد:\n\n- برای سیستم هایی که امکان پرداخت مستقیم به کاربر ندارند.\n    \n\n---\n\n### ۲. برداشت با پرداخت انجام‌شده (ثبت سند مستقیم)\n\nدر این روش، مبلغ موردنظر **از قبل توسط خود بیزینس یا اپلیکیشن به مشتری پرداخت شده** و فقط نیاز است سند برداشت روی PolicyID ثبت شود تا موجودی کاربر کاهش یابد.\n\n#### ویژگی‌ها:\n\n- **پرداخت خارج از این سرویس و از طریق بسترهای مالی خود سیستم انجام شده است.**\n    \n- این سرویس فقط سند مالی برداشت را در سیستم سرمایه‌گذاری ثبت می‌کند.\n    \n\n#### کاربرد:\n\n- مناسب برای زمانی که اپلیکیشن مستقیماً به مشتری پول می‌دهد.\n    \n- ایده‌آل برای سیستم‌های تسویه لحظه‌ای یا برداشت در لحظه.\n    \n\n---\n\n### کنترل مبلغ مجاز برای برداشت\n\nدر هر دو روش بالا، قبل از ارسال درخواست برداشت، توصیه می‌شود مبلغ موردنظر کاربر با **سرویس ارزش دارایی** بررسی شود.\n\n``` bash\n/api/order/revokable-amount\n\n ```\n\nاین سرویس حداکثر مبلغ قابل برداشت (با در نظر گرفتن ارزش دارایی خالص قابل نقدشوندگی) را برمی‌گرداند. فیلد revokableAmount در پاسخ این سرویس، نشان می‌دهد که تا چه سقفی امکان برداشت وجود دارد.\n\n---\n\n### نکات\n\n- ثبت `traceId` برای هر برداشت الزامی است (دریافت از `/api/trace/new-id`)\n    \n- ثبت دقیق **policyId** به‌عنوان مرجع حساب سرمایه‌گذاری الزامی است"
+        },
+        {
+          "name": "تبدیل 💞",
+          "item": [
+            {
+              "name": "/api/order/swap",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "text/plain"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"traceId\": \"<long>\",\n  \"nationalCode\": \"<string>\",\n  \"description\": \"<string>\", \n  \"sourcePolicyId\": \"<long>\",\n  \"destinationPolicyId\": \"<long>\"\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/order/swap",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "order",
+                    "swap"
+                  ]
+                },
+                "description": "| فیلد | نوع داده | الزامی | توضیح |\n| --- | --- | --- | --- |\n| `amount` | `double` | \\* | مبلغ قابل تبدیل به ریال |\n| `traceId` | `long` | \\* | شناسه یکتای درخواست (گرفته‌شده از `/api/trace/new-id`) |\n| `nationalCode` | `string` | \\* | کد ملی صاحب حساب |\n| `description` | `string` | اختیاری | توضیحات |\n| `sourcePolicyId` | `long` | \\* | شناسه Policy مبدأ که موجودی از آن کم می‌شود |\n| `destinationPolicyId` | `long` | \\* | شناسه Policy مقصد که موجودی به آن اضافه می‌شود |\n\n### نکات\n\n- قبل از تبدیل، موجودی طرح مبدأ باید حداقل به اندازه `amount` باشد.\n    \n- دو Policy (مبدأ و مقصد) باید **برای یک کد ملی باشند**."
+              },
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "/api/order/decrease/direct",
+                      "path": [
+                        "api",
+                        "order",
+                        "decrease",
+                        "direct"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json",
+                      "uuid": "4b6bbdeb-3197-446f-b801-999f7488c435"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": {\n    \"id\": \"<uuid>\",\n    \"traceId\": \"<long>\",\n    \"isRepeated\": \"<boolean>\"\n  }\n}"
+                },
+                {
+                  "name": "Unauthorized, (bearer {token})",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/decrease/direct",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "decrease",
+                        "direct"
+                      ]
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                },
+                {
+                  "name": "Forbidden, You need a role or do not own the data",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+                      "options": {
+                        "raw": {
+                          "headerFamily": "json",
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/decrease/direct",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "decrease",
+                        "direct"
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                }
+              ]
+            }
+          ],
+          "description": "این سرویس برای **تبدیل سرمایه موجود در یک طرح به طرح دیگر** طراحی شده است.  \n  \nدر واقع، دارایی کاربر از طرح مبدأ خارج می‌شود و معادل آن (بر اساس مبلغ مشخص‌شده) به طرح مقصد منتقل می‌شود.  \n  \nاین عملیات نیازی به پرداخت مجدد ندارد و صرفاً یک **تغییر ترکیب سرمایه‌گذاری** محسوب می‌شود."
+        }
+      ],
+      "description": "در این بخش سرویس های اصلی و عملیاتی طرح ها نمایش و توضیح داده شده."
+    },
+    {
+      "name": "سرویس های پایه",
+      "item": [
+        {
+          "name": "کدیکتا سفارش ⏺",
+          "item": [
+            {
+              "name": "/api/trace/new-id",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "text/plain"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/trace/new-id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "trace",
+                    "new-id"
+                  ]
+                },
+                "description": "تولید کد یکتا جهت استفاده در تمامی درخواستهای ارسالی ( ایجاد حساب - افزایش سرمایه و کاهش سرمایه)\n\nهر درخواست حتما باید کد یکتا داشته باشد."
+              },
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "/api/trace/new-id",
+                      "path": [
+                        "api",
+                        "trace",
+                        "new-id"
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": \"<long>\"\n}"
+                },
+                {
+                  "name": "Unauthorized, (bearer {token})",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/trace/new-id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "trace",
+                        "new-id"
+                      ]
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                },
+                {
+                  "name": "Forbidden, You need a role or do not own the data",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/trace/new-id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "trace",
+                        "new-id"
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "تراکنش ها 🧾",
+          "item": [
+            {
+              "name": "/api/order/transaction",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "text/plain"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/order/transaction?Id=<uuid>&NationalCode=<string>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&BackofficeOrderId=<long>&WealthPolicyId=<long>&LifePolicyId=<long>&PlanTypeId=<uuid>&CoverageId=<uuid>&ReferenceId=<string>&Status=Done&TraceId=<long>&OrderType=Decrease&Page=<integer>&PageSize=<integer>",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "order",
+                    "transaction"
+                  ],
+                  "query": [
+                    {
+                      "key": "Id",
+                      "value": "<uuid>"
+                    },
+                    {
+                      "key": "NationalCode",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "PlanTypeAliasName",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "CoverageAliasName",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "BackofficeOrderId",
+                      "value": "<long>"
+                    },
+                    {
+                      "key": "WealthPolicyId",
+                      "value": "<long>"
+                    },
+                    {
+                      "key": "LifePolicyId",
+                      "value": "<long>"
+                    },
+                    {
+                      "key": "PlanTypeId",
+                      "value": "<uuid>"
+                    },
+                    {
+                      "key": "CoverageId",
+                      "value": "<uuid>"
+                    },
+                    {
+                      "key": "ReferenceId",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "Status",
+                      "value": "Done"
+                    },
+                    {
+                      "key": "TraceId",
+                      "value": "<long>"
+                    },
+                    {
+                      "key": "OrderType",
+                      "value": "Decrease"
+                    },
+                    {
+                      "key": "Page",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "PageSize",
+                      "value": "<integer>"
+                    }
+                  ]
+                },
+                "description": "با این سرویس میتوانید تراکنشهای یک حساب را با فیلترهای مختلف دریافت نمایید."
+              },
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "/api/order/transaction?Id=<uuid>&NationalCode=<string>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&BackofficeOrderId=<long>&WealthPolicyId=<long>&LifePolicyId=<long>&PlanTypeId=<uuid>&CoverageId=<uuid>&ReferenceId=<string>&Status=Done&TraceId=<long>&OrderType=Decrease&Page=<integer>&PageSize=<integer>",
+                      "path": [
+                        "api",
+                        "order",
+                        "transaction"
+                      ],
+                      "query": [
+                        {
+                          "key": "Id",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "NationalCode",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PlanTypeAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CoverageAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "BackofficeOrderId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "WealthPolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "LifePolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "PlanTypeId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "CoverageId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "ReferenceId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "Status",
+                          "value": "Done"
+                        },
+                        {
+                          "key": "TraceId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "OrderType",
+                          "value": "Decrease"
+                        },
+                        {
+                          "key": "Page",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "PageSize",
+                          "value": "<integer>"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": [\n    {\n      \"traceId\": \"<long>\",\n      \"id\": \"<uuid>\",\n      \"planType\": \"<string>\",\n      \"coverage\": \"<string>\",\n      \"nationalCode\": \"<string>\",\n      \"planTypeAliasName\": \"<string>\",\n      \"coverageAliasName\": \"<string>\",\n      \"wealthPolicyId\": \"<long>\",\n      \"lifePolicyId\": \"<long>\",\n      \"planTypeId\": \"<uuid>\",\n      \"coverageId\": \"<uuid>\",\n      \"amount\": \"<double>\",\n      \"referenceId\": \"<string>\",\n      \"status\": \"<integer>\",\n      \"statusTitle\": \"<string>\",\n      \"orderType\": \"<integer>\",\n      \"createDate\": \"<string>\",\n      \"modifyDate\": \"<string>\"\n    },\n    {\n      \"traceId\": \"<long>\",\n      \"id\": \"<uuid>\",\n      \"planType\": \"<string>\",\n      \"coverage\": \"<string>\",\n      \"nationalCode\": \"<string>\",\n      \"planTypeAliasName\": \"<string>\",\n      \"coverageAliasName\": \"<string>\",\n      \"wealthPolicyId\": \"<long>\",\n      \"lifePolicyId\": \"<long>\",\n      \"planTypeId\": \"<uuid>\",\n      \"coverageId\": \"<uuid>\",\n      \"amount\": \"<double>\",\n      \"referenceId\": \"<string>\",\n      \"status\": \"<integer>\",\n      \"statusTitle\": \"<string>\",\n      \"orderType\": \"<integer>\",\n      \"createDate\": \"<string>\",\n      \"modifyDate\": \"<string>\"\n    }\n  ],\n  \"page\": \"<integer>\",\n  \"pageSize\": \"<integer>\",\n  \"totalCount\": \"<long>\"\n}"
+                },
+                {
+                  "name": "Unauthorized, (bearer {token})",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/transaction?Id=<uuid>&NationalCode=<string>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&BackofficeOrderId=<long>&WealthPolicyId=<long>&LifePolicyId=<long>&PlanTypeId=<uuid>&CoverageId=<uuid>&ReferenceId=<string>&Status=Done&TraceId=<long>&OrderType=Decrease&Page=<integer>&PageSize=<integer>",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "transaction"
+                      ],
+                      "query": [
+                        {
+                          "key": "Id",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "NationalCode",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PlanTypeAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CoverageAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "BackofficeOrderId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "WealthPolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "LifePolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "PlanTypeId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "CoverageId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "ReferenceId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "Status",
+                          "value": "Done"
+                        },
+                        {
+                          "key": "TraceId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "OrderType",
+                          "value": "Decrease"
+                        },
+                        {
+                          "key": "Page",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "PageSize",
+                          "value": "<integer>"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                },
+                {
+                  "name": "Forbidden, You need a role or do not own the data",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/transaction?Id=<uuid>&NationalCode=<string>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&BackofficeOrderId=<long>&WealthPolicyId=<long>&LifePolicyId=<long>&PlanTypeId=<uuid>&CoverageId=<uuid>&ReferenceId=<string>&Status=Done&TraceId=<long>&OrderType=Decrease&Page=<integer>&PageSize=<integer>",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "transaction"
+                      ],
+                      "query": [
+                        {
+                          "key": "Id",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "NationalCode",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PlanTypeAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CoverageAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "BackofficeOrderId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "WealthPolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "LifePolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "PlanTypeId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "CoverageId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "ReferenceId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "Status",
+                          "value": "Done"
+                        },
+                        {
+                          "key": "TraceId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "OrderType",
+                          "value": "Decrease"
+                        },
+                        {
+                          "key": "Page",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "PageSize",
+                          "value": "<integer>"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                }
+              ]
+            },
+            {
+              "name": "/api/order",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "text/plain"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/order?Id=<uuid>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&PlanTypeId=<uuid>&CoverageId=<uuid>&WealthPolicyId=<long>&LifePolicyId=<long>&NationalCode=<string>&PhoneNumber=<string>&CustomerBankAccountId=<string>&AgeFrom=<integer>&AgeTo=<integer>&AmountFrom=<double>&AmountTo=<double>&Coefficient=<integer>&ReferenceId=<uuid>&Status=Unknown&OrderType=Decrease&Description=<string>&CreateDateStartDate=<dateTime>&CreateDateEndDate=<dateTime>&ModifyDateStartDate=<dateTime>&ModifyDateEndDate=<dateTime>&PaymentUrl=<string>&Page=<integer>&PageSize=<integer>",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "order"
+                  ],
+                  "query": [
+                    {
+                      "key": "Id",
+                      "value": "<uuid>"
+                    },
+                    {
+                      "key": "PlanTypeAliasName",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "CoverageAliasName",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "PlanTypeId",
+                      "value": "<uuid>"
+                    },
+                    {
+                      "key": "CoverageId",
+                      "value": "<uuid>"
+                    },
+                    {
+                      "key": "WealthPolicyId",
+                      "value": "<long>"
+                    },
+                    {
+                      "key": "LifePolicyId",
+                      "value": "<long>"
+                    },
+                    {
+                      "key": "NationalCode",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "PhoneNumber",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "CustomerBankAccountId",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "AgeFrom",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "AgeTo",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "AmountFrom",
+                      "value": "<double>"
+                    },
+                    {
+                      "key": "AmountTo",
+                      "value": "<double>"
+                    },
+                    {
+                      "key": "Coefficient",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "ReferenceId",
+                      "value": "<uuid>"
+                    },
+                    {
+                      "key": "Status",
+                      "value": "Unknown"
+                    },
+                    {
+                      "key": "OrderType",
+                      "value": "Decrease"
+                    },
+                    {
+                      "key": "Description",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "CreateDateStartDate",
+                      "value": "<dateTime>"
+                    },
+                    {
+                      "key": "CreateDateEndDate",
+                      "value": "<dateTime>"
+                    },
+                    {
+                      "key": "ModifyDateStartDate",
+                      "value": "<dateTime>"
+                    },
+                    {
+                      "key": "ModifyDateEndDate",
+                      "value": "<dateTime>"
+                    },
+                    {
+                      "key": "PaymentUrl",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "Page",
+                      "value": "<integer>"
+                    },
+                    {
+                      "key": "PageSize",
+                      "value": "<integer>"
+                    }
+                  ]
+                },
+                "description": "لیست تمامی سفارشات با فیلترهای مختلف را ارائه می دهد. که شما میتوانید استعلام وضعیت سفارش خود را از این سرویس بگیرید.  \nوضعیت سفارش طبق جدول زیر قابل پیگیریست:  \n\n| وضعیت سفارش فروش | وضعیت سفارش خرید | فیلدهای خروجی |\n| --- | --- | --- |\n| قطعی انجام شده | قطعی انجام شده | uliStatus : True  <br>status : تاثیری ندارد |\n| در حال پردازش | در حال پردازش | uliStatus : False  <br>status : بجز عدد چهار |\n| لغو شده | لغو شده | uliStatus : False  <br>status : 4 |"
+              },
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "/api/order?Id=<uuid>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&PlanTypeId=<uuid>&CoverageId=<uuid>&WealthPolicyId=<long>&LifePolicyId=<long>&NationalCode=<string>&PhoneNumber=<string>&CustomerBankAccountId=<string>&AgeFrom=<integer>&AgeTo=<integer>&AmountFrom=<double>&AmountTo=<double>&Coefficient=<integer>&ReferenceId=<uuid>&Status=Unknown&OrderType=Decrease&Description=<string>&CreateDateStartDate=<dateTime>&CreateDateEndDate=<dateTime>&ModifyDateStartDate=<dateTime>&ModifyDateEndDate=<dateTime>&PaymentUrl=<string>&Page=<integer>&PageSize=<integer>",
+                      "path": [
+                        "api",
+                        "order"
+                      ],
+                      "query": [
+                        {
+                          "key": "Id",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "PlanTypeAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CoverageAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PlanTypeId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "CoverageId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "WealthPolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "LifePolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "NationalCode",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PhoneNumber",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CustomerBankAccountId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "AgeFrom",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "AgeTo",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "AmountFrom",
+                          "value": "<double>"
+                        },
+                        {
+                          "key": "AmountTo",
+                          "value": "<double>"
+                        },
+                        {
+                          "key": "Coefficient",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "ReferenceId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "Status",
+                          "value": "Unknown"
+                        },
+                        {
+                          "key": "OrderType",
+                          "value": "Decrease"
+                        },
+                        {
+                          "key": "Description",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CreateDateStartDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "CreateDateEndDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "ModifyDateStartDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "ModifyDateEndDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "PaymentUrl",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "Page",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "PageSize",
+                          "value": "<integer>"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": [\n    {\n      \"id\": \"<uuid>\",\n      \"planType\": \"<string>\",\n      \"coverage\": \"<string>\",\n      \"nationalCode\": \"<string>\",\n      \"planTypeAliasName\": \"<string>\",\n      \"coverageAliasName\": \"<string>\",\n      \"age\": \"<integer>\",\n      \"backofficeOrderId\": \"<long>\",\n      \"wealthPolicyId\": \"<long>\",\n      \"lifePolicyId\": \"<long>\",\n      \"planTypeId\": \"<uuid>\",\n      \"coverageId\": \"<uuid>\",\n      \"amount\": \"<double>\",\n      \"coefficient\": \"<integer>\",\n      \"referenceId\": \"<string>\",\n      \"clientId\": \"<string>\",\n      \"phoneNumber\": \"<string>\",\n      \"status\": \"<integer>\",\n      \"statusTitle\": \"<string>\",\n      \"description\": \"<string>\",\n      \"paymentUrl\": \"<string>\",\n      \"orderType\": \"<integer>\",\n      \"createDate\": \"<string>\",\n      \"modifyDate\": \"<string>\",\n      \"birthDate\": \"<string>\",\n      \"callbackUrl\": \"<string>\",\n      \"receiptDate\": \"<string>\",\n      \"receiptNumber\": \"<string>\",\n      \"traceId\": \"<long>\"\n    },\n    {\n      \"id\": \"<uuid>\",\n      \"planType\": \"<string>\",\n      \"coverage\": \"<string>\",\n      \"nationalCode\": \"<string>\",\n      \"planTypeAliasName\": \"<string>\",\n      \"coverageAliasName\": \"<string>\",\n      \"age\": \"<integer>\",\n      \"backofficeOrderId\": \"<long>\",\n      \"wealthPolicyId\": \"<long>\",\n      \"lifePolicyId\": \"<long>\",\n      \"planTypeId\": \"<uuid>\",\n      \"coverageId\": \"<uuid>\",\n      \"amount\": \"<double>\",\n      \"coefficient\": \"<integer>\",\n      \"referenceId\": \"<string>\",\n      \"clientId\": \"<string>\",\n      \"phoneNumber\": \"<string>\",\n      \"status\": \"<integer>\",\n      \"statusTitle\": \"<string>\",\n      \"description\": \"<string>\",\n      \"paymentUrl\": \"<string>\",\n      \"orderType\": \"<integer>\",\n      \"createDate\": \"<string>\",\n      \"modifyDate\": \"<string>\",\n      \"birthDate\": \"<string>\",\n      \"callbackUrl\": \"<string>\",\n      \"receiptDate\": \"<string>\",\n      \"receiptNumber\": \"<string>\",\n      \"traceId\": \"<long>\"\n    }\n  ],\n  \"page\": \"<integer>\",\n  \"pageSize\": \"<integer>\",\n  \"totalCount\": \"<long>\"\n}"
+                },
+                {
+                  "name": "Unauthorized, (bearer {token})",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order?Id=<uuid>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&PlanTypeId=<uuid>&CoverageId=<uuid>&WealthPolicyId=<long>&LifePolicyId=<long>&NationalCode=<string>&PhoneNumber=<string>&CustomerBankAccountId=<string>&AgeFrom=<integer>&AgeTo=<integer>&AmountFrom=<double>&AmountTo=<double>&Coefficient=<integer>&ReferenceId=<uuid>&Status=Unknown&OrderType=Decrease&Description=<string>&CreateDateStartDate=<dateTime>&CreateDateEndDate=<dateTime>&ModifyDateStartDate=<dateTime>&ModifyDateEndDate=<dateTime>&PaymentUrl=<string>&Page=<integer>&PageSize=<integer>",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order"
+                      ],
+                      "query": [
+                        {
+                          "key": "Id",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "PlanTypeAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CoverageAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PlanTypeId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "CoverageId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "WealthPolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "LifePolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "NationalCode",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PhoneNumber",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CustomerBankAccountId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "AgeFrom",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "AgeTo",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "AmountFrom",
+                          "value": "<double>"
+                        },
+                        {
+                          "key": "AmountTo",
+                          "value": "<double>"
+                        },
+                        {
+                          "key": "Coefficient",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "ReferenceId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "Status",
+                          "value": "Unknown"
+                        },
+                        {
+                          "key": "OrderType",
+                          "value": "Decrease"
+                        },
+                        {
+                          "key": "Description",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CreateDateStartDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "CreateDateEndDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "ModifyDateStartDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "ModifyDateEndDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "PaymentUrl",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "Page",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "PageSize",
+                          "value": "<integer>"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                },
+                {
+                  "name": "Forbidden, You need a role or do not own the data",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order?Id=<uuid>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&PlanTypeId=<uuid>&CoverageId=<uuid>&WealthPolicyId=<long>&LifePolicyId=<long>&NationalCode=<string>&PhoneNumber=<string>&CustomerBankAccountId=<string>&AgeFrom=<integer>&AgeTo=<integer>&AmountFrom=<double>&AmountTo=<double>&Coefficient=<integer>&ReferenceId=<uuid>&Status=Unknown&OrderType=Decrease&Description=<string>&CreateDateStartDate=<dateTime>&CreateDateEndDate=<dateTime>&ModifyDateStartDate=<dateTime>&ModifyDateEndDate=<dateTime>&PaymentUrl=<string>&Page=<integer>&PageSize=<integer>",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order"
+                      ],
+                      "query": [
+                        {
+                          "key": "Id",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "PlanTypeAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CoverageAliasName",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PlanTypeId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "CoverageId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "WealthPolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "LifePolicyId",
+                          "value": "<long>"
+                        },
+                        {
+                          "key": "NationalCode",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "PhoneNumber",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CustomerBankAccountId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "AgeFrom",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "AgeTo",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "AmountFrom",
+                          "value": "<double>"
+                        },
+                        {
+                          "key": "AmountTo",
+                          "value": "<double>"
+                        },
+                        {
+                          "key": "Coefficient",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "ReferenceId",
+                          "value": "<uuid>"
+                        },
+                        {
+                          "key": "Status",
+                          "value": "Unknown"
+                        },
+                        {
+                          "key": "OrderType",
+                          "value": "Decrease"
+                        },
+                        {
+                          "key": "Description",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "CreateDateStartDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "CreateDateEndDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "ModifyDateStartDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "ModifyDateEndDate",
+                          "value": "<dateTime>"
+                        },
+                        {
+                          "key": "PaymentUrl",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "Page",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "PageSize",
+                          "value": "<integer>"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ارزش دارایی 💵",
+          "item": [
+            {
+              "name": "ارزش دارایی و مبلغ قابل برداشت",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "text/plain"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/order/revokable-amount?PolicyId=<long>",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "order",
+                    "revokable-amount"
+                  ],
+                  "query": [
+                    {
+                      "key": "PolicyId",
+                      "value": "<long>",
+                      "description": "(Required) "
+                    }
+                  ]
+                },
+                "description": "این سرویس ارزش ریالی یک حساب سرمایه‌گذاری (PolicyID) را ارائه می‌دهد. خروجی این سرویس شامل **ارزش روز دارایی، مبلغ قابل برداشت، کارمزد و مبلغ وثیقه شده** است.\n\nمبلغ قابل ابطال، سقف مجاز برای ثبت درخواست برداشت در آن لحظه می‌باشد.\n\n- این سرویس می‌تواند در اپلیکیشن برای نمایش «موجودی قابل برداشت» به‌صورت شفاف به کاربر استفاده شود."
+              },
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "/api/order/revokable-amount?PolicyId=<long>",
+                      "path": [
+                        "api",
+                        "order",
+                        "revokable-amount"
+                      ],
+                      "query": [
+                        {
+                          "key": "PolicyId",
+                          "value": "<long>",
+                          "description": "(Required) "
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"isSuccess\": \"<boolean>\",\n  \"errorMessages\": [\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    },\n    {\n      \"code\": \"<integer>\",\n      \"message\": \"<string>\"\n    }\n  ],\n  \"data\": {\n    \"revokableAmount\": \"<double>\",\n    \"value\": \"<double>\"\n  }\n}"
+                },
+                {
+                  "name": "Unauthorized, (bearer {token})",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/revokable-amount?PolicyId=<long>",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "revokable-amount"
+                      ],
+                      "query": [
+                        {
+                          "key": "PolicyId",
+                          "value": "<long>",
+                          "description": "(Required) "
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                },
+                {
+                  "name": "Forbidden, You need a role or do not own the data",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/order/revokable-amount?PolicyId=<long>",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "order",
+                        "revokable-amount"
+                      ],
+                      "query": [
+                        {
+                          "key": "PolicyId",
+                          "value": "<long>",
+                          "description": "(Required) "
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                }
+              ]
+            },
+            {
+              "name": "ارزش داریی و بازدهی روزانه",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "text/plain"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/policy/{policyId}/history?FromDate=2025-08-20&ToDate=2025-08-21",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "policy",
+                    "{policyId}",
+                    "history"
+                  ],
+                  "query": [
+                    {
+                      "key": "FromDate",
+                      "value": "2025-08-20"
+                    },
+                    {
+                      "key": "ToDate",
+                      "value": "2025-08-21"
+                    }
+                  ]
+                },
+                "description": "این سرویس بازدهی و دارایی روزانه یک حساب سرمایه‌گذاری (PolicyID) را ارائه می‌دهد."
+              },
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "text/plain"
+                      },
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "/api/policy/{policyId}/history?FromDate=2025-08-20&ToDate=2025-08-21",
+                      "path": [
+                        "api",
+                        "policy",
+                        "{policyId}",
+                        "history"
+                      ],
+                      "query": [
+                        {
+                          "key": "FromDate",
+                          "value": "2025-08-20"
+                        },
+                        {
+                          "key": "ToDate",
+                          "value": "2025-08-21"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"result\": [\n    {\n      \"id\": 55272,\n      \"date\": \"2025-08-23T13:30:56.6344331+03:30\",\n      \"value\": 2000000,\n      \"revokableAmount\": 1800000,\n      \"penalty\": 200000,\n      \"transactionFee\": null,\n      \"loansValue\": null,\n      \"isActive\": true,\n      \"pnlRatio\": 0.11,\n      \"pnlValue\": 1000000,\n      \"startValue\": 1000000,\n      \"endValue\": 2000000,\n      \"solutionType\": \"Gold\",\n      \"insured\": null\n    }\n  ]\n}"
+                },
+                {
+                  "name": "Unauthorized, (bearer {token})",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "api/policy/{policyId}/history?FromDate=2025-08-20&ToDate=2025-08-21",
+                      "host": [
+                        "api"
+                      ],
+                      "path": [
+                        "policy",
+                        "{policyId}",
+                        "history"
+                      ],
+                      "query": [
+                        {
+                          "key": "FromDate",
+                          "value": "2025-08-20"
+                        },
+                        {
+                          "key": "ToDate",
+                          "value": "2025-08-21"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                },
+                {
+                  "name": "Forbidden, You need a role or do not own the data",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "<API Key>",
+                        "description": "Added as a part of security scheme: apikey"
+                      }
+                    ],
+                    "url": {
+                      "raw": "/api/policy/{policyId}/history?FromDate=2025-08-20&ToDate=2025-08-21",
+                      "path": [
+                        "api",
+                        "policy",
+                        "{policyId}",
+                        "history"
+                      ],
+                      "query": [
+                        {
+                          "key": "FromDate",
+                          "value": "2025-08-20"
+                        },
+                        {
+                          "key": "ToDate",
+                          "value": "2025-08-21"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "_postman_previewlanguage": "text",
+                  "header": [],
+                  "cookie": [],
+                  "body": ""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "description": "## سرویس تولید کد یکتا (TraceID)\n\nسرویس `traceId` برای تولید یک **کد یکتا و قابل پیگیری** در سامانه طراحی شده است. این کد در تمامی عملیات کلیدی مانند **ایجاد حساب، افزایش سرمایه، برداشت، و ثبت تراکنش‌ها** مورد استفاده قرار می‌گیرد و نقش مهمی در **مغایرت‌گیری، ردیابی لاگ‌ها و جلوگیری از ارسال تکراری** دارد.\n\n### ویژگی‌ها\n\n- **یکتا بودن سراسری** حتی در محیط‌های توزیع‌شده و سرویس‌های مختلف\n    \n- **ترتیب زمانی صعودی** (TraceIDهای جدید همیشه بزرگ‌تر هستند)\n    \n- **بدون نیاز به پایگاه داده** (کاملاً Stateless و سریع)\n    \n- مناسب برای شناسایی دقیق هر درخواست در کل اکوسیستم\n    \n\n### نحوه تولید\n\nاین کد بر اساس الگوریتم شناخته‌شدهٔ [Snowflake](https://en.wikipedia.org/wiki/Snowflake_ID) تولید می‌شود."
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "XXXXXX",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "/"
+    },
+    {
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

@@ -1,0 +1,392 @@
+{
+  "info": {
+    "_postman_id": "88788412-e02f-41c9-bf7b-1b4f94172e02",
+    "name": "فلو",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "46703428",
+    "_collection_link": "https://go.postman.co/collection/4093023-88788412-e02f-41c9-bf7b-1b4f94172e02?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "/api/order/buy/direct",
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "key",
+              "value": "Authorization",
+              "type": "string"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}",
+              "type": "string"
+            },
+            {
+              "key": "in",
+              "value": "header",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "text/plain"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"address\": \"<string>\",\n  \"birthDate\": \"<date>\",\n  \"nationalCode\": \"<string>\",\n  \"planTypeAliasName\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"age\": \"<integer>\",\n  \"coefficient\": \"<integer>\",\n  \"coverageAliasName\": \"<string>\",\n  \"description\": \"<string>\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/order/buy/direct",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "order",
+            "buy",
+            "direct"
+          ]
+        },
+        "description": "برا هر کد ملی همواره یک حساب برای هر طرح باید صادر گردد _(بعنوان مثال طرح طلا و طرح درآمد ثابت هرکدام حساب مجزا داشته باشند)_ و کلیه تراکنش های افزایشی و کاهشی بر روی این حساب صورت گیرد.\n\nدر نهایت خروجی این سرویس یک PolicyID خواهد بود که در در تراکنشهای افزایشی و کاهشی استفاده می شود.  \nاین کد صادر شده یونیک هست و هرگز نباید برای افراد مختلف یک PlicyID در سیستم ذخیره گردد."
+      },
+      "response": []
+    },
+    {
+      "name": "/api/order/increase/direct",
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "key",
+              "value": "Authorization",
+              "type": "string"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}",
+              "type": "string"
+            },
+            {
+              "key": "in",
+              "value": "header",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "text/plain"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"receiptNumber\": \"<string>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+          "options": {
+            "raw": {
+              "headerFamily": "json",
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/order/increase/direct",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "order",
+            "increase",
+            "direct"
+          ]
+        },
+        "description": "با این سرویس میتوانید برای یک حساب افزایش سرمایه درخواست دهید"
+      },
+      "response": []
+    },
+    {
+      "name": "/api/order/decrease/direct",
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "key",
+              "value": "Authorization",
+              "type": "string"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}",
+              "type": "string"
+            },
+            {
+              "key": "in",
+              "value": "header",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "text/plain"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"<double>\",\n  \"policyId\": \"<long>\",\n  \"receiptDate\": \"<dateTime>\",\n  \"traceId\": \"<long>\",\n  \"description\": \"<string>\"\n}",
+          "options": {
+            "raw": {
+              "headerFamily": "json",
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/order/decrease/direct",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "order",
+            "decrease",
+            "direct"
+          ]
+        },
+        "description": "با این سرویس میتوانید درخواست برداشت وجه از حساب را ثبت نمایید.  \nحداکثر مبلغ قابل قبول فیلد مبلغ قابل برداشت سرویس ارزش دارایی می باشد"
+      },
+      "response": []
+    },
+    {
+      "name": "/api/order",
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "key",
+              "value": "Authorization",
+              "type": "string"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}",
+              "type": "string"
+            },
+            {
+              "key": "in",
+              "value": "header",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "text/plain"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/order?Id=<uuid>&PlanTypeAliasName=<string>&CoverageAliasName=<string>&PlanTypeId=<uuid>&CoverageId=<uuid>&WealthPolicyId=<long>&LifePolicyId=<long>&NationalCode=<string>&PhoneNumber=<string>&CustomerBankAccountId=<string>&AgeFrom=<integer>&AgeTo=<integer>&AmountFrom=<double>&AmountTo=<double>&Coefficient=<integer>&ReferenceId=<uuid>&Status=Unknown&OrderType=Decrease&Description=<string>&CreateDateStartDate=<dateTime>&CreateDateEndDate=<dateTime>&ModifyDateStartDate=<dateTime>&ModifyDateEndDate=<dateTime>&PaymentUrl=<string>&Page=<integer>&PageSize=<integer>",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "order"
+          ],
+          "query": [
+            {
+              "key": "Id",
+              "value": "<uuid>"
+            },
+            {
+              "key": "PlanTypeAliasName",
+              "value": "<string>"
+            },
+            {
+              "key": "CoverageAliasName",
+              "value": "<string>"
+            },
+            {
+              "key": "PlanTypeId",
+              "value": "<uuid>"
+            },
+            {
+              "key": "CoverageId",
+              "value": "<uuid>"
+            },
+            {
+              "key": "WealthPolicyId",
+              "value": "<long>"
+            },
+            {
+              "key": "LifePolicyId",
+              "value": "<long>"
+            },
+            {
+              "key": "NationalCode",
+              "value": "<string>"
+            },
+            {
+              "key": "PhoneNumber",
+              "value": "<string>"
+            },
+            {
+              "key": "CustomerBankAccountId",
+              "value": "<string>"
+            },
+            {
+              "key": "AgeFrom",
+              "value": "<integer>"
+            },
+            {
+              "key": "AgeTo",
+              "value": "<integer>"
+            },
+            {
+              "key": "AmountFrom",
+              "value": "<double>"
+            },
+            {
+              "key": "AmountTo",
+              "value": "<double>"
+            },
+            {
+              "key": "Coefficient",
+              "value": "<integer>"
+            },
+            {
+              "key": "ReferenceId",
+              "value": "<uuid>"
+            },
+            {
+              "key": "Status",
+              "value": "Unknown"
+            },
+            {
+              "key": "OrderType",
+              "value": "Decrease"
+            },
+            {
+              "key": "Description",
+              "value": "<string>"
+            },
+            {
+              "key": "CreateDateStartDate",
+              "value": "<dateTime>"
+            },
+            {
+              "key": "CreateDateEndDate",
+              "value": "<dateTime>"
+            },
+            {
+              "key": "ModifyDateStartDate",
+              "value": "<dateTime>"
+            },
+            {
+              "key": "ModifyDateEndDate",
+              "value": "<dateTime>"
+            },
+            {
+              "key": "PaymentUrl",
+              "value": "<string>"
+            },
+            {
+              "key": "Page",
+              "value": "<integer>"
+            },
+            {
+              "key": "PageSize",
+              "value": "<integer>"
+            }
+          ]
+        },
+        "description": "لیست تمامی سفارشات با فیلترهای مختلف را رائه می دهد."
+      },
+      "response": []
+    },
+    {
+      "name": "/api/order/revokable-amount",
+      "request": {
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "key",
+              "value": "Authorization",
+              "type": "string"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}",
+              "type": "string"
+            },
+            {
+              "key": "in",
+              "value": "header",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "text/plain"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/order/revokable-amount?PolicyId=<long>",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "order",
+            "revokable-amount"
+          ],
+          "query": [
+            {
+              "key": "PolicyId",
+              "value": "<long>",
+              "description": "(Required) "
+            }
+          ]
+        },
+        "description": "این سرویس ارزش روز دارایی و مبلغ قابل ابطال یک حساب را نمایش می دهد. کاربر حداکثر مبلغی که میتواند درخواست برداشت دهد فیلد مبلغ قابل ابطال می باشد."
+      },
+      "response": []
+    }
+  ]
+}

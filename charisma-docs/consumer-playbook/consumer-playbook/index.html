@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InvestPlan API Playbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;600;700&family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="aurora" aria-hidden="true"></canvas>
+  <div class="orb orb-a"></div>
+  <div class="orb orb-b"></div>
+  <div class="orb orb-c"></div>
+
+  <div class="progress" id="progress" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-mark">IP</span>
+      <div>
+        <strong>راهنمای تعاملی InvestPlan API</strong>
+        <small>از خرید بیمه‌نامه تا افزایش، کاهش و تبدیل</small>
+      </div>
+    </div>
+  </header>
+
+  <aside class="session-dock" id="sessionDock">
+    <div class="chip" data-key="token"><span>Token</span><b id="chipToken">—</b></div>
+    <div class="chip" data-key="agentId"><span>AgentId</span><b id="chipAgent">—</b></div>
+    <div class="chip" data-key="traceId"><span>TraceId</span><b id="chipTrace">—</b></div>
+    <div class="chip" data-key="orderId"><span>OrderId</span><b id="chipOrder">—</b></div>
+    <div class="chip" data-key="policyId"><span>PolicyId</span><b id="chipPolicy">—</b></div>
+    <div class="chip" data-key="alias"><span>Alias</span><b id="chipAlias">Gold</b></div>
+    <button class="mini-btn" id="resetSession" type="button">بازنشانی جلسه</button>
+  </aside>
+
+  <div class="app">
+    <nav class="sidenav" id="sidenav">
+      <label class="search">
+        <input id="navSearch" type="search" placeholder="جست‌وجوی مرحله مورد نظر..." />
+      </label>
+      <ol id="navList"></ol>
+    </nav>
+
+    <main id="main">
+      <div data-page="start" id="start">
+      <section class="hero reveal">
+        <div class="hero-copy">
+          <h1>راهنمای تعاملی استفاده از سرویس‌های طرح کاریزما</h1>
+          <p class="lead">
+            این راهنما همان مسیر واقعی را قدم‌به‌قدم نشان می‌دهد: احراز هویت، TraceId، خرید، پیگیری سفارش، دریافت بیمه‌نامه، سپس افزایش، کاهش و تبدیل.
+          </p>
+        </div>
+        <figure class="hero-art">
+          <img src="images/hero.png" alt="مسیر خرید تا بیمه‌نامه" />
+        </figure>
+        <div class="flow" id="heroFlow"></div>
+      </section>
+
+      <section class="setup-card reveal" id="setup">
+        <h2>زمینهٔ جلسهٔ کاری شما</h2>
+        <p>
+          لطفاً مقادیر زیر را یک‌بار وارد کنید تا در تمام نمونه‌های این صفحه استفاده شوند.
+          شناسهٔ کلاینت از روی توکن خوانده می‌شود و نیازی نیست آن را در بدنهٔ درخواست ارسال کنید.
+        </p>
+        <div class="setup-grid">
+          <label>توکن Bearer
+            <input id="tokenInput" type="text" dir="ltr" placeholder="eyJhbGciOi..." autocomplete="off" />
+          </label>
+          <label>شناسه عامل در Header
+            <input id="agentInput" type="text" dir="ltr" placeholder="1001" />
+          </label>
+          <label>کد ملی نمونه
+            <input id="nationalInput" type="text" dir="ltr" value="0012345678" />
+          </label>
+          <label>نام مستعار طرح
+            <select id="aliasInput" dir="ltr">
+              <option>Gold</option>
+              <option>Silver</option>
+              <option>FixedIncome</option>
+              <option>FixedIncomePlus</option>
+              <option>InflationControl</option>
+              <option>PrincipalGuarantee</option>
+            </select>
+          </label>
+        </div>
+        <div class="setup-actions">
+          <button class="primary-btn" id="newTraceBtn" type="button">دریافت TraceId جدید</button>
+          <label class="toggle">
+            <input type="checkbox" id="retryLock" />
+            <span>تلاش مجدد همان درخواست با TraceId قبلی</span>
+          </label>
+        </div>
+      </section>
+      </div>
+
+      <div id="chapters"></div>
+      <nav class="pager" aria-label="جابه‌جایی بین بخش‌ها">
+        <button class="ghost-btn" id="prevPage" type="button">بخش قبل</button>
+        <span id="pageLabel"></span>
+        <button class="primary-btn" id="nextPage" type="button">بخش بعد</button>
+      </nav>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
