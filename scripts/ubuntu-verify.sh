@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu bootstrap + verification for Amin/Kif, phases 0-13.
+# Ubuntu bootstrap + verification for Amin/Kif, phases 0-13 and 15.
 #
 #   bash scripts/ubuntu-verify.sh            # everything
 #   bash scripts/ubuntu-verify.sh --no-install   # skip apt/nvm installs, only configure and test
@@ -193,6 +193,10 @@ ok ".env configured (SMS_PROVIDER=fake, KYC_PROVIDER=fake, tests use $DB_TEST)"
 # The backend scripts read their settings from the environment, so export the file. The root checks below
 # run through NOENV so NODE_ENV/PORT do not leak into the client build or Jest.
 set -a; . "$ENVF"; set +a
+# Phase 15: this run always uses the fake gateway, whatever .env says, and never edits your gateway settings there
+# (you may keep a real Zarinpal merchant id in .env; no process started here receives it).
+export PSP_PROVIDER=fake TOPUP_POLL_MS=1000
+unset ZARINPAL_MERCHANT_ID ZARINPAL_SANDBOX PSP_CALLBACK_BASE_URL
 NOENV="env -u NODE_ENV -u PORT"
 APP_URL="postgres://amin_app:$PG_APP_PASS@$PG_HOST:$PG_PORT/$DB_NAME"
 
@@ -253,6 +257,14 @@ check "amin_app can SELECT dispute_events" appsql "select count(*) from dispute_
 grants="$(ownersql "select string_agg(role_id || ':' || permission, ',' order by role_id, permission) from staff_role_permissions where permission in ('disputes.read','users.sessions.revoke','users.pii.reveal')")"
 [ "$grants" = "auditor:disputes.read,compliance:users.pii.reveal,compliance:users.sessions.revoke,support:disputes.read,support:users.sessions.revoke" ] \
   && ok "migration 0009: only compliance reveals; support and compliance end sessions; support and auditor read cases" || bad "unexpected grants: $grants"
+
+# Phase 15: a top-up is never deleted, and who pays how much into which pocket through which gateway never changes
+check "amin_app can SELECT topups" appsql "select count(*) from topups"
+! appsql "delete from topups" >/dev/null 2>&1 && ok "amin_app cannot DELETE topups" || bad "amin_app CAN delete topups"
+for col in amount_minor user_id owner_id pocket_id psp psp_sandbox; do
+  ! appsql "update topups set $col = $col" >/dev/null 2>&1 && ok "amin_app cannot change topups.$col" || bad "amin_app CAN update topups.$col"
+done
+check "amin_app can UPDATE topups.next_check_at" appsql "update topups set next_check_at = next_check_at where false"
 
 # ---------------------------------------------------------------- 7. root gate
 step "7. Root gate: typecheck, lint, test, build"
@@ -754,18 +766,114 @@ n="$(ownersql "select count(*) from information_schema.columns where table_name=
 n="$(ownersql "select count(*) from pockets p join owners o on o.id = p.owner_id where o.kind = 'user' and p.kind = 'system'")"
 [ "${n:-0}" -ge 6 ] 2>/dev/null && ok "default pockets are stored for customers ($n)" || bad "default pockets missing in the database"
 
+# ---- 10i. Top-up through the fake gateway (Phase 15)
+step "10i. Top-up: production settings, fake gateway page, callback without a session, verification, the worker"
+# loadEnv alone, as production would call it. Everything but the setting under test is valid.
+prodenv() {
+  (cd backend && env NODE_ENV=production SMS_PROVIDER=kavenegar KAVENEGAR_API_KEY=x KAVENEGAR_OTP_TEMPLATE=x KYC_PROVIDER=none \
+    DATABASE_URL=postgres://x:x@localhost:5432/x REDIS_URL=redis://localhost:6379 PORT=4000 ADMIN_PORT=4001 \
+    COOKIE_SECRET=verify-verify-verify-verify-verify-verify ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000 \
+    CLIENT_ORIGIN=https://app.example.ir WEBAUTHN_RP_ID=app.example.ir WEBAUTHN_ORIGIN=https://app.example.ir \
+    PSP_PROVIDER=zarinpal ZARINPAL_MERCHANT_ID=00000000-0000-4000-8000-000000000000 ZARINPAL_SANDBOX=false \
+    PSP_CALLBACK_BASE_URL=https://api.example.ir "$@" node -e 'require("./dist/config/env").loadEnv()' 2>&1)
+}
+prodenv >"$LOG_DIR/prodenv.log" && ok "production boots with the Zarinpal gateway and an https callback" || bad "valid production settings were refused (see .verify-logs/prodenv.log)"
+for pair in "PSP_PROVIDER=fake|PSP_PROVIDER=fake" "ZARINPAL_SANDBOX=true|ZARINPAL_SANDBOX" "PSP_CALLBACK_BASE_URL=http://api.example.ir|PSP_CALLBACK_BASE_URL" "ZARINPAL_MERCHANT_ID=|ZARINPAL_MERCHANT_ID"; do
+  out="$(prodenv "${pair%%|*}")" && bad "production accepted ${pair%%|*}" || { echo "$out" | grep -q "${pair#*|}" && ok "production refuses ${pair%%|*}" || bad "${pair%%|*} failed for another reason: $(echo "$out" | tail -3 | tr '\n' ' ')"; }
+done
+
+jval() { node -e 'let v=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const k of process.argv[2].split("."))v=v?.[k];console.log(v??"")' "$LOG_DIR/last.json" "$1"; }
+loc() { curl -s -o /dev/null -D - "$1" | sed -n 's/^[Ll]ocation: //p' | tr -d '\r'; }   # where a redirect points; sends no cookie
+tstatus() { curl -s -o "$LOG_DIR/last.json" -b "$J2" "$PUB/topups/$1"; jval status; }
+twait() { local s=""; for _ in $(seq 1 "$3"); do s="$(tstatus "$1")"; [ "$s" = "$2" ] && break; sleep 1; done; [ "$s" = "$2" ]; }
+wtotal() { curl -s -o "$LOG_DIR/last.json" -b "$J2" "$PUB/wallet"; jval totals.totalMinor; }
+postings() { ownersql "select count(*) from ledger_transactions where idempotency_key = 'op:$1:settle'"; }
+psp_clearing() { ownersql "select a.balance from accounts a join pockets p on p.id = a.pocket_id where p.code = 'psp_clearing' and a.asset_id = 'rial' and a.state = 'free'"; }
+TOPBODY="{\"pocketId\":\"$MAIN_ID\",\"amountMinor\":\"1000000\"}"
+new_topup() { # sets TID and TURL
+  local c; c="$(kcall POST /topups "$TOPBODY")"
+  [ "$c" = 201 ] || bad "starting a top-up returned $c: $(cat "$LOG_DIR/last.json")"
+  TID="$(jval topup.id)"; TURL="$(jval redirectUrl)"
+}
+
+c="$(curl -s -o /dev/null -w '%{http_code}' "$PUB/topups/$(uuid)")"; [ "$c" = 401 ] && ok "GET /topups/{id} without a session -> 401" || bad "top-up read without a session returned $c"
+c="$(kcall POST /topups "{\"pocketId\":\"$MAIN_ID\",\"amountMinor\":\"9999\"}")"
+[ "$c" = 422 ] && grep -q AMOUNT_OUT_OF_RANGE "$LOG_DIR/last.json" && ok "below the minimum -> 422 AMOUNT_OUT_OF_RANGE" || bad "9999 rial returned $c: $(cat "$LOG_DIR/last.json")"
+c="$(kcall POST /topups "{\"pocketId\":\"$MAIN_ID\",\"amountMinor\":1000000}")"; [ "$c" = 400 ] && ok "an amount sent as a number -> 400" || bad "numeric amount returned $c"
+c="$(kcall POST /topups "{\"pocketId\":\"$(uuid)\",\"amountMinor\":\"1000000\"}")"; [ "$c" = 404 ] && ok "a pocket that is not yours -> 404" || bad "foreign pocket returned $c"
+
+TOTAL0="$(wtotal)"; CLEAR0="$(psp_clearing)"
+TKEY="$(uuid)"
+for i in 1 2; do
+  curl -s -D "$LOG_DIR/top$i.headers" -o "$LOG_DIR/top$i.json" -c "$J2" -b "$J2" -X POST "$PUB/topups" -H "Origin: $ORIGIN" -H "x-csrf-token: $KTOK" \
+    -H "Idempotency-Key: $TKEY" -H 'content-type: application/json' -d "$TOPBODY" >/dev/null
+done
+grep -qi '^idempotent-replayed: true' "$LOG_DIR/top2.headers" && json_same "$LOG_DIR/top1.json" "$LOG_DIR/top2.json" && ok "the same Idempotency-Key replays the same top-up" || bad "top-up not replayed: $(head -1 "$LOG_DIR/top1.headers" | tr -d '\r') $(cut -c1-200 "$LOG_DIR/top1.json")"
+cp "$LOG_DIR/top1.json" "$LOG_DIR/last.json"; TID="$(jval topup.id)"; TURL="$(jval redirectUrl)"
+n="$(ownersql "select count(*) from operations where idempotency_key = '$TKEY'")"; [ "$n" = 1 ] && ok "one operation row for the two requests" || bad "$n operation rows for one key"
+c="$(curl -s -o "$LOG_DIR/last.json" -w '%{http_code}' -c "$J2" -b "$J2" -X POST "$PUB/topups" -H "Origin: $ORIGIN" -H "x-csrf-token: $KTOK" -H "Idempotency-Key: $TKEY" -H 'content-type: application/json' -d "{\"pocketId\":\"$MAIN_ID\",\"amountMinor\":\"2000000\"}")"
+[ "$c" = 409 ] && ok "the same key with another amount -> 409" || bad "reused key returned $c"
+
+# paid: page -> button -> callback (no cookie) -> the app
+curl -s "$TURL" | grep -q "$(basename "$TURL")/ok" && ok "the fake gateway page offers its four outcomes" || bad "no fake gateway page at the redirect URL"
+CB="$(loc "$TURL/ok")"; echo "$CB" | grep -q '/psp/callback?Authority=.*Status=OK' && ok "paying sends the browser to the API's callback" || bad "unexpected callback address: $CB"
+BACK="$(loc "$CB")"; [ "$BACK" = "$ORIGIN/topup/return?id=$TID" ] && ok "the callback needs no session and returns the browser to the app" || bad "callback redirected to '$BACK'"
+s="$(tstatus "$TID")"; [ "$s" = succeeded ] && ok "the top-up succeeded after server-side verification" || bad "status after paying: $s"
+grep -qiE 'cardHash|card_hash' "$LOG_DIR/last.json" && bad "the response carries the card hash" || ok "no card hash in the response"
+( for _ in 1 2 3; do loc "$CB" >/dev/null & done; loc "${CB/Status=OK/Status=NOK}" >/dev/null; wait )   # the subshell waits for its own calls only
+n="$(postings "$TID")"; [ "$n" = 1 ] && [ "$(tstatus "$TID")" = succeeded ] && ok "repeated callbacks credit exactly once" || bad "postings after repeated callbacks: $n"
+[ "$(wtotal)" = "$((TOTAL0 + 1000000))" ] && ok "the wallet holds exactly the requested amount" || bad "wallet total $(wtotal), expected $((TOTAL0 + 1000000))"
+curl -s -b "$J2" "$PUB/transactions" | grep -q '"type":"topup"' && ok "the top-up is in the customer's transactions" || bad "no topup transaction listed"
+n="$(ownersql "select count(*) from topups where operation_id = '$TID' and fee_minor is not null and card_hash is not null and card_pan_masked like '%*%' and ref_id is not null")"
+[ "$n" = 1 ] && ok "ref_id, masked card, card hash and fee are stored on the top-up" || bad "verification details missing on the top-up"
+
+# cancel and a failure the browser reports as success
+new_topup; loc "$(loc "$TURL/cancel")" >/dev/null
+[ "$(tstatus "$TID")" = cancelled ] && [ "$(postings "$TID")" = 0 ] && ok "cancel: cancelled, nothing credited" || bad "cancel left $(tstatus "$TID")"
+new_topup; CB="$(loc "$TURL/fail")"; echo "$CB" | grep -q 'Status=OK' && loc "$CB" >/dev/null
+[ "$(tstatus "$TID")" = failed ] && [ "$(postings "$TID")" = 0 ] && ok "a claimed success that verification refuses credits nothing" || bad "fail left $(tstatus "$TID")"
+# a paid one whose address says NOK
+new_topup; CB="$(loc "$TURL/ok")"; loc "${CB/Status=OK/Status=NOK}" >/dev/null
+[ "$(tstatus "$TID")" = succeeded ] && ok "the address's Status is not believed: a paid top-up with NOK is credited" || bad "paid+NOK left $(tstatus "$TID")"
+# the bank is silent at first, and a browser that never comes back: both are the worker's
+new_topup; PEND="$TID"; loc "$(loc "$TURL/pending")" >/dev/null
+[ "$(tstatus "$PEND")" = pending ] && ok "a silent bank leaves the top-up pending" || bad "pending outcome left $(tstatus "$PEND")"
+new_topup; LOST="$TID"; loc "$TURL/ok" >/dev/null
+echo "  (waiting for the worker: up to 2 min)"
+twait "$PEND" succeeded 100 && ok "the worker credits the pending top-up" || bad "pending top-up is still $(tstatus "$PEND")"
+twait "$LOST" succeeded 100 && ok "the worker credits a payment whose browser never came back" || bad "abandoned-browser top-up is still $(tstatus "$LOST")"
+[ "$(postings "$PEND")" = 1 ] && [ "$(postings "$LOST")" = 1 ] && ok "each was credited once" || bad "postings: $(postings "$PEND") and $(postings "$LOST")"
+
+[ "$(wtotal)" = "$((TOTAL0 + 4000000))" ] && ok "four successful top-ups, four credits" || bad "wallet total $(wtotal), expected $((TOTAL0 + 4000000))"
+CLEAR1="$(psp_clearing)"; [ "$((CLEAR0 - CLEAR1))" = 4000000 ] && ok "psp_clearing carries the other side" || bad "psp_clearing went $CLEAR0 -> $CLEAR1"
+n="$(ownersql "select count(*) from (select transaction_id from ledger_entries e join accounts a on a.id = e.account_id group by transaction_id, a.asset_id having sum(e.amount) <> 0) x")"
+[ "$n" = 0 ] && ok "every ledger transaction balances per asset" || bad "$n unbalanced transactions"
+[ "$(loc "$PUB/psp/callback?Authority=Fnobody&Status=OK")" = "$ORIGIN/topup/return" ] && ok "an unknown payment id only sends the browser to the app" || bad "unknown authority was handled differently"
+for act in operation.topup.create topup.succeeded topup.cancelled topup.failed; do
+  n="$(ownersql "select count(*) from audit_log where action = '$act'")"; [ "${n:-0}" -ge 1 ] 2>/dev/null && ok "audit_log has $act" || bad "audit_log has no $act"
+done
+HASH="$(ownersql "select card_hash from topups where card_hash is not null limit 1")"
+[ -n "$HASH" ] && ! grep -aqF "$HASH" "$LOG_DIR/server.log" && ok "no card hash in server.log" || bad "a card hash is in server.log (or none was stored)"
+# The merchant id you may keep in .env must be nowhere in the repository or in these logs (it is not printed here).
+MID="$(grep -E '^ZARINPAL_MERCHANT_ID=' "$ENVF" | cut -d= -f2- | tr -d '"'\''\r ')"
+if [ -n "$MID" ] && [[ "$MID" != 00000000-* ]]; then
+  ! git grep -qF -e "$MID" && ! grep -rqF -e "$MID" "$LOG_DIR" && ok "the .env merchant id is in no tracked file and no verify log" || bad "the .env merchant id appears in a tracked file or in .verify-logs"
+fi
+unset MID
+
 # ---- 10g. The customer app (built Next output) in a real browser against the live public API (Phase 12)
 step "10g. Customer app (next start on 3100) against the live API, in Chromium"
 # playwright.app.config.ts starts `next start` itself from the build of section 7 (NEXT_PUBLIC_API_URL points at
 # this server). The spec signs in with the code from server.log, checks the empty wallet and that the browser
 # keeps nothing but HttpOnly cookies, creates and locks a pocket (step-up), verifies identity and a bank account,
-# adds a passkey and signs in with it. It waits out two 60 s resend cooldowns.
+# tops up through the fake gateway page (paid and cancelled), adds a passkey and signs in with it. It waits out two
+# 60 s resend cooldowns.
 if ss -ltn "sport = :3100" 2>/dev/null | grep -q LISTEN; then
   bad "port 3100 is still in use, so the customer-app browser check could not run"
 else
   locked_before="$(ownersql "select count(*) from audit_log where action = 'pocket.locked'")"
   LIVE_SMS_LOG="$LOG_DIR/server.log" \
-    check "customer app in a real browser (sign-in, empty wallet, HttpOnly cookie only, pocket, KYC, bank, step-up, passkey; about 3 min)" \
+    check "customer app in a real browser (sign-in, empty wallet, HttpOnly cookie only, pocket, KYC, bank, top-up, step-up, passkey; about 3 min)" \
     $NOENV bash -c "cd client && npx playwright test -c playwright.app.config.ts"
   locked_after="$(ownersql "select count(*) from audit_log where action = 'pocket.locked'")"
   [ "$((locked_after - locked_before))" = 1 ] 2>/dev/null && ok "the lock made in the browser reached the server exactly once" || bad "pocket.locked rows went $locked_before -> $locked_after (expected +1)"

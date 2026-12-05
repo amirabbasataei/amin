@@ -9,6 +9,8 @@ import type { Redis } from "ioredis";
 import { AdminModule } from "./admin/admin.module";
 import { ipAllowlistHook } from "./admin/ip-allowlist";
 import { loadEnv, type Env } from "./config/env";
+import { FakePaymentGateway } from "./integrations/psp/fake";
+import { registerFakePspPage } from "./integrations/psp/fake-page";
 import { DomainError } from "./platform/errors/domain-error";
 import { buildLoggerOptions } from "./platform/http/logging";
 import { generateRequestId } from "./platform/http/request-id";
@@ -101,6 +103,11 @@ export async function configureApp(
     exposedHeaders: ["x-request-id", "idempotent-replayed", "retry-after"],
   });
   app.enableShutdownHooks();
+
+  // The fake gateway's payment page (`loadEnv` refuses the fake in production).
+  if (audience === "public" && env.PSP_PROVIDER === "fake" && env.NODE_ENV !== "production") {
+    registerFakePspPage(fastify, app.get(FakePaymentGateway, { strict: false }));
+  }
 
   // The contract is served for developers; production consumes the committed file instead.
   if (env.NODE_ENV !== "production") {

@@ -3,7 +3,7 @@
  * sample data. Each phase that connects one of them to the API removes its entry here.
  */
 const SAMPLE_DATA_PATHS: RegExp[] = [
-  /^\/(topup|withdraw|move|convert|gold|pay|scan|gift|give|auto|org|migration)(\/|$)/,
+  /^\/(withdraw|move|convert|gold|pay|scan|gift|give|auto|org|migration)(\/|$)/,
   /^\/assets\/[^/]+\/trade(\/|$)/,
   /^\/pockets\/[^/]+\/move(\/|$)/,
 ];

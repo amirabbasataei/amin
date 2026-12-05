@@ -1,6 +1,6 @@
-import { date, rial } from "@/lib/format";
+import { KYC_LEVELS } from "@/features/kyc/levels";
+import { date, formatAmount, rial } from "@/lib/format";
 import type { Problem } from "@/lib/problem";
-import { LIMITS } from "@/lib/seed";
 
 /** The fixed three-part message of the customer journey: where is my money, what happened, what next. */
 export interface ProblemMessage {
@@ -12,6 +12,13 @@ export interface ProblemMessage {
 }
 
 const UNCHANGED = "موجودی شما بدون تغییر در حساب شماست.";
+const NOT_CHARGED = "مبلغی از کارت یا کیف شما کم نشده است.";
+const NOT_ADDED = "چیزی به کیف شما اضافه نشده است.";
+const AGAIN = { label: "شارژ دوباره", href: "/topup" };
+
+/** Rial from the sample (a number) or from the API (a string of minor units, which for rial are rial). */
+const money = (v: number | string) => (typeof v === "string" ? `${formatAmount(v)} ریال` : rial(v));
+const kycLevel = (level: number) => KYC_LEVELS[level] ?? KYC_LEVELS[0];
 
 /**
  * The single place where error codes (DEVELOPMENT_PLAN.md §5) become Persian copy. Pages and
@@ -62,11 +69,11 @@ export function problemMessage(p: Problem): ProblemMessage {
       };
 
     case "KYC_REQUIRED": {
-      const need = LIMITS[p.params.required];
+      const need = kycLevel(p.params.required);
       return {
         title: `این عملیات به سطح «${need.label}» نیاز دارد`,
         where: UNCHANGED,
-        what: `سطح فعلی شما «${LIMITS[p.params.current].label}» است.`,
+        what: `سطح فعلی شما «${kycLevel(p.params.current).label}» است.`,
         next: `${need.needs}؛ ${need.eta}.`,
         action: { label: "تکمیل احراز هویت", href: "/verify" },
       };
@@ -83,10 +90,17 @@ export function problemMessage(p: Problem): ProblemMessage {
 
     case "DAILY_LIMIT": {
       const { scope, left, kyc } = p.params;
+      const perTx = scope === "per_tx";
       return {
-        title: scope === "withdraw" ? "سقف برداشت امروز پر می‌شود" : "سقف تراکنش امروز پر می‌شود",
+        title: perTx
+          ? "مبلغ از سقف هر تراکنش بیشتر است"
+          : scope === "withdraw"
+            ? "سقف برداشت امروز پر می‌شود"
+            : "سقف تراکنش امروز پر می‌شود",
         where: UNCHANGED,
-        what: `از سقف ${scope === "withdraw" ? "برداشت" : "تراکنش"} امروز ${rial(left)} مانده است.`,
+        what: perTx
+          ? `سقف هر تراکنش ${money(left)} است.`
+          : `از سقف ${scope === "withdraw" ? "برداشت" : "تراکنش"} امروز ${money(left)} مانده است.`,
         next:
           kyc < 3
             ? "مبلغ را کم کنید یا با تکمیل احراز، سقف را بالا ببرید."
@@ -154,10 +168,68 @@ export function problemMessage(p: Problem): ProblemMessage {
     case "PAYMENT_FAILED":
       return {
         title: "پرداخت انجام نشد",
-        where: "مبلغی از حساب شما کم یا به آن اضافه نشده.",
-        what: "درگاه پرداخت را رد کرد. اگر از حساب بانکی‌تان کم شده باشد، بانک تا ۷۲ ساعت آن را برمی‌گرداند.",
-        next: "دوباره شارژ کنید یا درگاه دیگری را امتحان کنید.",
-        action: { label: "شارژ دوباره", href: "/home" },
+        where: NOT_ADDED,
+        what: "بانک پرداخت را تأیید نکرد. اگر از حساب بانکی‌تان کم شده باشد، بانک تا ۷۲ ساعت آن را برمی‌گرداند.",
+        next: "می‌توانید دوباره شارژ کنید.",
+        action: AGAIN,
+      };
+
+    case "PAYMENT_CANCELLED":
+      return {
+        title: "پرداخت لغو شد",
+        where: NOT_ADDED,
+        what: "پرداخت در درگاه کامل نشد. اگر از کارتتان کم شده باشد، بانک آن را برمی‌گرداند.",
+        next: "هر وقت خواستید دوباره شارژ کنید.",
+        action: AGAIN,
+      };
+
+    case "PAYMENT_EXPIRED":
+      return {
+        title: "مهلت پرداخت تمام شد",
+        where: NOT_ADDED,
+        what: "در مهلت پرداخت نتیجه‌ای از بانک نرسید.",
+        next: "اگر پرداخت کرده‌اید، با تأیید بانک خودش اضافه می‌شود؛ وگرنه دوباره شارژ کنید.",
+        action: AGAIN,
+      };
+
+    case "PAYMENT_REVIEW":
+      return {
+        title: "این پرداخت در حال بررسی است",
+        where: "مبلغ هنوز به کیف شما اضافه نشده است.",
+        what: "نتیجه‌ی این پرداخت خودکار روشن نشد و باید بررسی شود.",
+        next: "دوباره پرداخت نکنید. در تماس با پشتیبانی شناسه‌ی پرداخت را بگویید.",
+      };
+
+    case "PSP_UNAVAILABLE":
+      return {
+        title: "درگاه پرداخت در دسترس نیست",
+        where: NOT_CHARGED,
+        what: "درگاه به درخواست ما پاسخ نداد.",
+        next: "کمی بعد دوباره امتحان کنید.",
+      };
+
+    case "AMOUNT_OUT_OF_RANGE":
+      return {
+        title: "این مبلغ قابل پرداخت نیست",
+        where: NOT_CHARGED,
+        what: `مبلغ باید بین ${money(p.params.minMinor)} و ${money(p.params.maxMinor)} باشد.`,
+        next: "مبلغ را تغییر دهید.",
+      };
+
+    case "ACCOUNT_SUSPENDED":
+      return {
+        title: "حساب شما فعال نیست",
+        where: UNCHANGED,
+        what: "عملیات مالی برای این حساب بسته است.",
+        next: "با پشتیبانی تماس بگیرید.",
+      };
+
+    case "NOT_SENT":
+      return {
+        title: "درخواست انجام نشد",
+        where: NOT_CHARGED,
+        what: p.params.reason,
+        next: "دوباره امتحان کنید.",
       };
 
     case "PAYOUT_RETURNED":

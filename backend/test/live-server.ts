@@ -1,6 +1,7 @@
 ﻿import "reflect-metadata";
 import { appendFileSync } from "node:fs";
 import { Pool } from "pg";
+import { TopupPoller } from "../src/operations/topup/topup.poller";
 import { SystemClock } from "../src/platform/clock/clock";
 import { MemoryKv } from "../src/platform/kv/kv";
 import { seedReference } from "../src/reference/seed-reference";
@@ -30,17 +31,24 @@ async function main() {
 
   const kv = new MemoryKv(new SystemClock());
   const shared = { db: pool as unknown as PoolLike, realClock: true, kv };
-  const t = await createTestApp("public", { ...shared, env: { LOG_LEVEL: "error" } });
+  const port = Number(process.env.PORT ?? 4000);
+  // The fake gateway's page and its way back are on this server.
+  const t = await createTestApp("public", {
+    ...shared,
+    env: { LOG_LEVEL: "error", PSP_CALLBACK_BASE_URL: `http://localhost:${port}` },
+  });
   const admin = await createTestApp("admin", { ...shared, env: { LOG_LEVEL: "error" } });
   const send = t.sms.sendOtp.bind(t.sms);
   t.sms.sendOtp = async (phone, code) => {
     appendFileSync(smsLog, `one-time code for ${phone}: ${code}\n`);
     await send(phone, code);
   };
-  const port = Number(process.env.PORT ?? 4000);
   const adminPort = Number(process.env.ADMIN_PORT ?? 4001);
   await t.app.listen(port, "127.0.0.1");
   await admin.app.listen(adminPort, "127.0.0.1");
+  // The harness runs as NODE_ENV=test, where the top-up worker does not start by itself.
+  const worker = t.app.get(TopupPoller);
+  setInterval(() => void worker.runOnce().catch((err) => console.error(err)), 1000);
   console.log(
     `live-server listening on http://localhost:${port} and (staff) http://localhost:${adminPort} (no Redis, test database)`,
   );

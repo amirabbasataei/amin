@@ -641,7 +641,7 @@ withDb("wallet, pockets and transactions (postgres)", () => {
            VALUES ($1, $2, $3, gen_random_uuid(), $4, $5)`,
           [owner, type, status, amount, at],
         );
-      await insert("topup", "done", "30000000", "2026-06-01T05:00:00Z");
+      await insert("topup", "succeeded", "30000000", "2026-06-01T05:00:00Z");
       await insert("pay", "done", "1000000", "2026-05-31T20:31:00Z"); // 00:01 Tehran: today
       await insert("pay", "done", "999000000", "2026-05-31T20:29:00Z"); // 23:59 yesterday in Tehran
       await insert("pay", "failed", "888000000", "2026-06-01T06:00:00Z");

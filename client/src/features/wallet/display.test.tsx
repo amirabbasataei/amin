@@ -132,10 +132,11 @@ describe("guards", () => {
   });
 
   it("marks exactly the screens that are not on the API yet", () => {
-    for (const p of ["/withdraw", "/topup", "/assets/gold/trade", "/pockets/main/move", "/auto"]) {
+    for (const p of ["/withdraw", "/assets/gold/trade", "/pockets/main/move", "/auto"]) {
       expect(isSampleDataPath(p)).toBe(true);
     }
-    for (const p of ["/home", "/assets/gold", "/pockets", "/activity", "/verify", "/settings"]) {
+    const live = ["/home", "/assets/gold", "/pockets", "/activity", "/verify", "/settings"];
+    for (const p of [...live, "/topup", "/topup/return"]) {
       expect(isSampleDataPath(p)).toBe(false);
     }
   });

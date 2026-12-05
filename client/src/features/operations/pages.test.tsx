@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Gift from "@/app/(app)/gift/page";
-import Topup from "@/app/(app)/topup/page";
 import Withdraw from "@/app/(app)/withdraw/page";
 import { seedState } from "@/lib/seed";
 import { DemoStoreProvider, useDemoStore } from "@/lib/store";
@@ -43,30 +42,13 @@ beforeEach(() => {
 
 // These run real pages against the real temporary store: form -> review -> receipt.
 describe("operation pages on OperationFlow", () => {
-  it("topup: no problems means no review step; the transaction is kept under a UUID key", async () => {
-    page(<Topup />);
-    type("مبلغ", "5000000");
-    await act(async () => click("پرداخت با درگاه"));
-    expect(screen.getByRole("heading", { name: "حساب شارژ شد" })).toBeInTheDocument();
-    const [tx] = stored().txs;
-    expect(tx?.id).toMatch(UUID);
-    expect(tx?.type).toBe("topup");
-    expect(tx?.amount).toBe(5_000_000);
-  });
-
   it("nothing of the sample store reaches the browser's storage", async () => {
-    page(<Topup />);
-    type("مبلغ", "5000000");
-    await act(async () => click("پرداخت با درگاه"));
+    page(<Withdraw />);
+    type("مبلغ", "1000000");
+    click("ادامه");
+    await act(async () => click("تأیید و برداشت"));
     expect(localStorage).toHaveLength(0);
     expect(sessionStorage).toHaveLength(0);
-  });
-
-  it("topup: below the minimum the button stays disabled", () => {
-    page(<Topup />);
-    type("مبلغ", "5000");
-    expect(screen.getByRole("button", { name: "پرداخت با درگاه" })).toBeDisabled();
-    expect(screen.getByText("حداقل شارژ ۱۰٬۰۰۰ ریال است.")).toBeInTheDocument();
   });
 
   it("withdraw: form, invoice, then a pending receipt; editing starts a new intent", async () => {

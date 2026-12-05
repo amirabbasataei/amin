@@ -79,17 +79,7 @@ const refuse = (problem: Problem): Check => ({ ok: false, problem });
 export const problemOf = (c: Check): Problem | null => (c.ok ? null : c.problem);
 
 interface CheckInput {
-  op:
-    | "topup"
-    | "withdraw"
-    | "move"
-    | "convert"
-    | "trade"
-    | "gold"
-    | "invest"
-    | "give"
-    | "pay"
-    | "gift";
+  op: "withdraw" | "move" | "convert" | "trade" | "gold" | "invest" | "give" | "pay" | "gift";
   amountRial?: number;
   asset?: Asset;
   holding?: Holding;
@@ -211,8 +201,6 @@ function debit(list: Holding[], holdingId: string, amount: number): Holding[] {
 
 export interface DemoStore {
   state: WalletState;
-  /** @deprecated temp: Phase 15 (top-up). */
-  topup: (key: string, amount: number) => Result;
   /** @deprecated temp: Phase 17 (withdrawals). */
   withdraw: (key: string, holdingId: string, amount: number, bankId: string) => Result;
   /** @deprecated temp: Phase 16 (transfers). */
@@ -326,40 +314,6 @@ export function DemoStoreProvider({
     const pName = (s: WalletState, id: string) => s.pockets.find((p) => p.id === id)?.name ?? "";
 
     return {
-      topup: (key, amount) =>
-        post(key, (s) => {
-          let note: string | undefined;
-          let base = s.holdings;
-          let rest = amount;
-          if (s.split.on) {
-            const names: string[] = [];
-            for (const part of s.split.parts) {
-              const v = Math.floor((amount * part.pct) / 100);
-              if (v > 0 && s.pockets.some((p) => p.id === part.pocketId)) {
-                base = credit(base, part.pocketId, "rial", "free", v);
-                rest -= v;
-                names.push(`${fa(part.pct)}٪ به ${pName(s, part.pocketId)}`);
-              }
-            }
-            if (names.length) note = `تقسیم شد: ${names.join("، ")}`;
-          }
-          return {
-            holdings: credit(base, "main", "rial", "free", rest),
-            used: { tx: amount },
-            tx: {
-              type: "topup",
-              title: "شارژ با درگاه",
-              sign: 1,
-              amount,
-              assetId: "rial",
-              fee: 0,
-              status: "done",
-              product: "kif",
-              pocketName: "کیف اصلی",
-              calc: note,
-            },
-          };
-        }),
       withdraw: (key, holdingId, amount, bankId) =>
         post(key, (s) => {
           const h = hold(s, holdingId);

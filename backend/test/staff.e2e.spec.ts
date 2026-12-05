@@ -1131,6 +1131,9 @@ withDb("staff sign-in, sessions and RBAC (postgres)", () => {
       env: {
         NODE_ENV: "production",
         KYC_PROVIDER: "none",
+        PSP_PROVIDER: "zarinpal",
+        ZARINPAL_MERCHANT_ID: "00000000-0000-4000-8000-000000000000",
+        PSP_CALLBACK_BASE_URL: "https://api.example.ir",
         SMS_PROVIDER: "kavenegar",
         KAVENEGAR_API_KEY: "unused",
         KAVENEGAR_OTP_TEMPLATE: "unused",

@@ -50,6 +50,8 @@ const TEXT: Record<string, string> = {
   BANK_OWNER_MISMATCH: "این حساب به نام شما نیست. فقط حساب خودتان را می‌شود اضافه کرد.",
   BANK_ACCOUNT_EXISTS: "این حساب قبلاً اضافه شده است.",
   BANK_ACCOUNT_LIMIT: "به سقف تعداد حساب‌های بانکی رسیده‌اید. یکی را حذف کنید.",
+  AMOUNT_OUT_OF_RANGE: "این مبلغ خارج از بازه‌ی مجاز است.",
+  PSP_UNAVAILABLE: "درگاه پرداخت در دسترس نیست. کمی بعد دوباره امتحان کنید.",
 };
 
 export function problemText(error: unknown): string {

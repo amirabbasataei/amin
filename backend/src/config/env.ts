@@ -67,6 +67,32 @@ const schema = z.object({
   /** How often the poller re-checks pending provider cases. 0 turns it off. */
   KYC_POLL_MS: z.coerce.number().int().min(0).default(60_000),
   /**
+   * Payment gateway for top-ups (DEVELOPMENT_PLAN.md D6). `fake` serves a development-only payment page from
+   * this API and is refused in production. `zarinpal` is the real adapter.
+   */
+  PSP_PROVIDER: z.enum(["fake", "zarinpal"]).default("fake"),
+  /** The 36-character terminal id from the Zarinpal panel; the sandbox accepts any UUID. A secret. */
+  ZARINPAL_MERCHANT_ID: z
+    .string()
+    .regex(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      "must be the 36-character merchant id (a UUID)",
+    )
+    .optional(),
+  /** Talk to sandbox.zarinpal.com: no money moves, so it is refused in production. */
+  ZARINPAL_SANDBOX: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  /**
+   * The public API's base URL as the payer's browser reaches it: the gateway sends the browser back to
+   * `<this>/psp/callback`. Zarinpal requires the host to match the domain registered for the terminal.
+   * Default outside production: `http://localhost:<PORT>`.
+   */
+  PSP_CALLBACK_BASE_URL: z.string().url().optional(),
+  /** How often pending top-ups are re-checked with the gateway. 0 turns the worker off. */
+  TOPUP_POLL_MS: z.coerce.number().int().min(0).default(15_000),
+  /**
    * WebAuthn relying party. `WEBAUTHN_RP_ID` is a registrable domain suffix of the customer app's host
    * (default: that host, e.g. `localhost` or `app.example.ir`). Passkeys are bound to it for good:
    * changing it makes every registered passkey unusable. `WEBAUTHN_ORIGIN` is the exact origin the
@@ -101,6 +127,21 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (env.NODE_ENV === "production" && env.KYC_PROVIDER === "fake") {
     throw new Error("Invalid environment: KYC_PROVIDER=fake is not allowed in production");
   }
+  if (env.PSP_PROVIDER === "zarinpal" && !env.ZARINPAL_MERCHANT_ID) {
+    throw new Error("Invalid environment: PSP_PROVIDER=zarinpal needs ZARINPAL_MERCHANT_ID");
+  }
+  if (env.NODE_ENV === "production") {
+    if (env.PSP_PROVIDER === "fake") {
+      throw new Error("Invalid environment: PSP_PROVIDER=fake is not allowed in production");
+    }
+    // A sandbox "payment" costs nothing, and the ledger would credit it like a real one.
+    if (env.ZARINPAL_SANDBOX) {
+      throw new Error("Invalid environment: ZARINPAL_SANDBOX=true is not allowed in production");
+    }
+    if (!env.PSP_CALLBACK_BASE_URL?.startsWith("https://")) {
+      throw new Error("Invalid environment: production needs an https PSP_CALLBACK_BASE_URL");
+    }
+  }
   const origin = new URL(env.WEBAUTHN_ORIGIN ?? env.CLIENT_ORIGIN);
   const rpId = env.WEBAUTHN_RP_ID ?? origin.hostname;
   if (origin.hostname !== rpId && !origin.hostname.endsWith(`.${rpId}`)) {
@@ -115,6 +156,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     );
   }
   return env;
+}
+
+/** Where the payment gateway sends the payer's browser back to, without a trailing slash. */
+export function pspCallbackBase(env: Env): string {
+  return (env.PSP_CALLBACK_BASE_URL ?? `http://localhost:${env.PORT}`).replace(/\/+$/, "");
 }
 
 /** The relying party the passkey code uses, derived from the environment. */

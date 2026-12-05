@@ -47,6 +47,7 @@ describe("identity routes (no database needed)", () => {
       "POST /auth/passkey/login/verify",
       "GET /csrf",
       "GET /health",
+      "GET /psp/callback",
       "POST /webhooks/kyc",
     ]);
     const closed = listRoutes(t.app)
@@ -76,6 +77,8 @@ describe("identity routes (no database needed)", () => {
       "POST /pockets",
       "PATCH /pockets/{id}",
       "POST /pockets/{id}/lock",
+      "POST /topups",
+      "GET /topups/{id}",
       "GET /transactions",
       "GET /transactions/{ref}",
       "GET /wallet",
@@ -228,6 +231,9 @@ withDb("customer sign-in (postgres)", () => {
       env: {
         NODE_ENV: "production",
         KYC_PROVIDER: "none",
+        PSP_PROVIDER: "zarinpal",
+        ZARINPAL_MERCHANT_ID: "00000000-0000-4000-8000-000000000000",
+        PSP_CALLBACK_BASE_URL: "https://api.example.ir",
         SMS_PROVIDER: "kavenegar",
         KAVENEGAR_API_KEY: "unused",
         KAVENEGAR_OTP_TEMPLATE: "unused",

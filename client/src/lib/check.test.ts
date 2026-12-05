@@ -23,15 +23,15 @@ const rialHolding = (over: Partial<Holding> = {}): Holding => ({
 /** `check` returns codes, never copy: the Persian text is in problem-messages.ts. */
 describe("check() returns error codes", () => {
   it("passes a plain operation", () => {
-    expect(check(base(), { op: "topup", amountRial: 1_000_000 })).toEqual({ ok: true });
+    expect(check(base(), { op: "pay", amountRial: 1_000_000 })).toEqual({ ok: true });
   });
 
   it("ACCOUNT_READ_ONLY while the group is moving or not yet moved", () => {
-    expect(check(base({ migration: "moving" }), { op: "topup" })).toEqual({
+    expect(check(base({ migration: "moving" }), { op: "withdraw" })).toEqual({
       ok: false,
       problem: { code: "ACCOUNT_READ_ONLY", params: { stage: "moving" } },
     });
-    expect(check(base({ migration: "linked" }), { op: "topup" })).toEqual({
+    expect(check(base({ migration: "linked" }), { op: "withdraw" })).toEqual({
       ok: false,
       problem: { code: "ACCOUNT_READ_ONLY", params: { stage: "unmoved" } },
     });

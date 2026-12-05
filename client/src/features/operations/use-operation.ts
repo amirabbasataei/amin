@@ -7,7 +7,10 @@ import type { Tx } from "@/lib/types";
 
 export type OperationPhase = "form" | "review" | "done";
 
-export type Submit = (key: string) => Result | Promise<Result>;
+/** `leaving`: the browser has been sent elsewhere to finish (a payment gateway). */
+export type SubmitResult = Result | { ok: true; leaving: true };
+
+export type Submit = (key: string) => SubmitResult | Promise<SubmitResult>;
 
 /**
  * State machine of one money operation: form -> review -> done.
@@ -21,6 +24,8 @@ export type Submit = (key: string) => Result | Promise<Result>;
  *   turns true at zero. This counts down a fixed window on the browser clock because the
  *   temporary store has no quotes; once the API returns `expiresAt` (DEVELOPMENT_PLAN.md
  *   Phase 16) it counts down to that instead. It is display only: the server decides validity.
+ * - **Leaving.** A submit that answers `leaving` keeps the flow busy while the browser goes away;
+ *   `comeBack` starts over if the browser restores this page afterwards.
  * - **Failures.** A refused submit (`ok: false`) stays on the review step as `failure`; an
  *   unexpected throw is reported as `PRODUCT_UNAVAILABLE`, with the same key kept for a retry.
  */
@@ -75,17 +80,29 @@ export function useOperation({ quoteSeconds }: { quoteSeconds?: number } = {}) {
 
   // A ref, not state: two clicks in the same tick must not both get through.
   const inFlight = useRef(false);
+  const gone = useRef(false);
+  const comeBack = useCallback(() => {
+    if (!gone.current) return;
+    gone.current = false;
+    inFlight.current = false;
+    setSubmitting(false);
+    reset();
+  }, [reset]);
   const run = useCallback(
     async (submit: Submit) => {
       if (inFlight.current) return;
       inFlight.current = true;
       setSubmitting(true);
       setFailure(null);
-      let result: Result;
+      let result: SubmitResult;
       try {
         result = await submit(key);
       } catch {
         result = { ok: false, problem: { code: "PRODUCT_UNAVAILABLE" } };
+      }
+      if (result.ok && "leaving" in result) {
+        gone.current = true;
+        return;
       }
       inFlight.current = false;
       setSubmitting(false);
@@ -113,6 +130,7 @@ export function useOperation({ quoteSeconds }: { quoteSeconds?: number } = {}) {
     back,
     reset,
     run,
+    comeBack,
     quote: {
       secondsLeft,
       expired: phase === "review" && secondsLeft === 0,

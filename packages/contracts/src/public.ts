@@ -483,6 +483,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/psp/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the payment gateway sends the browser back; verifies server-to-server */
+        get: operations["pspCallback_callback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a top-up: records it and returns the gateway's payment page */
+        post: operations["topup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A top-up and where it stands (poll this after the gateway) */
+        get: operations["topup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transactions": {
         parameters: {
             query?: never;
@@ -560,7 +611,7 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "POCKET_LIMIT" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "NATIONAL_ID_INVALID" | "KYC_IDENTITY_MISMATCH" | "KYC_IDENTITY_IN_USE" | "KYC_ALREADY_VERIFIED" | "KYC_PREREQUISITE" | "KYC_CASE_OPEN" | "KYC_PROVIDER_UNAVAILABLE" | "IBAN_INVALID" | "IBAN_NOT_FOUND" | "BANK_OWNER_MISMATCH" | "BANK_ACCOUNT_EXISTS" | "BANK_ACCOUNT_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "DISPUTE_STATE" | "DISPUTE_TRANSACTION_UNKNOWN" | "DISPUTE_ASSIGNEE_INVALID" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
+            code: "ACCOUNT_READ_ONLY" | "PRODUCT_UNAVAILABLE" | "FUNDS_FROZEN" | "POCKET_LOCKED" | "KYC_REQUIRED" | "BANK_UNVERIFIED" | "DAILY_LIMIT" | "ASSET_RULE" | "INSUFFICIENT_FUNDS" | "POCKET_LIMIT" | "QUOTE_EXPIRED" | "QUOTE_MISMATCH" | "STEP_UP_REQUIRED" | "OTP_INVALID" | "OTP_LOCKED" | "ACCOUNT_SUSPENDED" | "SMS_UNAVAILABLE" | "PASSKEY_INVALID" | "PASSKEY_LIMIT" | "NATIONAL_ID_INVALID" | "KYC_IDENTITY_MISMATCH" | "KYC_IDENTITY_IN_USE" | "KYC_ALREADY_VERIFIED" | "KYC_PREREQUISITE" | "KYC_CASE_OPEN" | "KYC_PROVIDER_UNAVAILABLE" | "IBAN_INVALID" | "IBAN_NOT_FOUND" | "BANK_OWNER_MISMATCH" | "BANK_ACCOUNT_EXISTS" | "BANK_ACCOUNT_LIMIT" | "APPROVAL_SELF_FORBIDDEN" | "AMOUNT_OUT_OF_RANGE" | "PSP_UNAVAILABLE" | "DISPUTE_STATE" | "DISPUTE_TRANSACTION_UNKNOWN" | "DISPUTE_ASSIGNEE_INVALID" | "INVALID_CREDENTIALS" | "TOTP_REQUIRED" | "TOTP_INVALID" | "TOTP_ALREADY_ENROLLED" | "STAFF_LOCKED" | "PASSWORD_POLICY" | "PASSWORD_CHANGE_REQUIRED" | "REAUTH_REQUIRED" | "IP_NOT_ALLOWED" | "VALIDATION" | "BAD_REQUEST" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "CSRF_INVALID" | "RATE_LIMITED" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "NOT_IMPLEMENTED" | "LEDGER_UNBALANCED" | "UNKNOWN_ACCOUNT" | "LEDGER_TX_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "LEDGER_NOT_REVERSIBLE" | "INTERNAL";
             params: {
                 [key: string]: unknown;
             };
@@ -2987,6 +3038,253 @@ export interface operations {
             };
             /** @description Idempotency key reused with a different request, or still in progress */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pspCallback_callback: {
+        parameters: {
+            query?: {
+                Authority?: string;
+                Status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirects to the app's /topup/return */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    topup_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token from `GET /csrf`, sent with every non-GET request. */
+                "x-csrf-token": components["parameters"]["CsrfToken"];
+                /** @description A fresh UUID v4 per user intent. A repeat with the same body replays the first response (`Idempotent-Replayed: true`). */
+                "idempotency-key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The customer's own pocket the money goes into
+                     */
+                    pocketId: string;
+                    /** @description Rial minor units as a decimal string */
+                    amountMinor: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Send the browser to redirectUrl */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topup: {
+                            /** Format: uuid */
+                            id: string;
+                            /**
+                             * @description `succeeded` means the money is in the pocket; `needs_review` waits for staff
+                             * @enum {string}
+                             */
+                            status: "created" | "pending" | "succeeded" | "cancelled" | "failed" | "expired" | "needs_review";
+                            /** @description Rial minor units as a decimal string */
+                            amountMinor: string;
+                            /** Format: uuid */
+                            pocketId: string;
+                            /** @description ISO 8601, UTC */
+                            createdAt: string;
+                            /** @description ISO 8601, UTC */
+                            updatedAt: string;
+                            /** @description The ledger reference once credited */
+                            transactionRef: string | null;
+                            /** @description The bank's tracking number */
+                            gatewayRefId: string | null;
+                            cardMasked: string | null;
+                            /** @description The gateway's payment page, while the payment can still be made */
+                            redirectUrl: string | null;
+                        };
+                        /** @description Send the browser here */
+                        redirectUrl: string;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CSRF check failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency key reused with a different request, or still in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    topup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /**
+                         * @description `succeeded` means the money is in the pocket; `needs_review` waits for staff
+                         * @enum {string}
+                         */
+                        status: "created" | "pending" | "succeeded" | "cancelled" | "failed" | "expired" | "needs_review";
+                        /** @description Rial minor units as a decimal string */
+                        amountMinor: string;
+                        /** Format: uuid */
+                        pocketId: string;
+                        /** @description ISO 8601, UTC */
+                        createdAt: string;
+                        /** @description ISO 8601, UTC */
+                        updatedAt: string;
+                        /** @description The ledger reference once credited */
+                        transactionRef: string | null;
+                        /** @description The bank's tracking number */
+                        gatewayRefId: string | null;
+                        cardMasked: string | null;
+                        /** @description The gateway's payment page, while the payment can still be made */
+                        redirectUrl: string | null;
+                    };
+                };
+            };
+            /** @description Validation failed (`VALIDATION`) or a required header is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No valid session (`UNAUTHENTICATED`) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -8,6 +8,8 @@ next-env.d.ts
 playwright-report
 test-results
 backend/migrations
+# Third-party reference material, kept as received.
+charisma-docs
 
 *.md
 *.bat

@@ -236,6 +236,13 @@ export const t = {
     "passkey.revoked": "ابطال کلید عبور",
     "pii.reveal": "نمایش اطلاعات شخصی",
     "user.sessions_revoked": "خروج اجباری کاربر",
+    "operation.topup.create": "درخواست افزایش موجودی",
+    "topup.succeeded": "افزایش موجودی موفق",
+    "topup.cancelled": "انصراف از پرداخت",
+    "topup.failed": "پرداخت ناموفق",
+    "topup.expired": "پایان مهلت پرداخت",
+    "topup.request_failed": "عدم پاسخ درگاه پرداخت",
+    "topup.needs_review": "افزایش موجودی نیازمند بررسی",
   } as Record<string, string>,
 
   piiFields: {

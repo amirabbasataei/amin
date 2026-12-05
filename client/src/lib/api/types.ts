@@ -14,6 +14,7 @@ export type Wallet = Ok<"/wallet", "get">;
 export type Holding = Wallet["holdings"][number];
 export type AllowedAction = Holding["allowedActions"][number];
 export type Pocket = Ok<"/pockets", "get">["pockets"][number];
+export type Topup = Ok<"/topups/{id}", "get">;
 export type TransactionPage = Ok<"/transactions", "get">;
 export type Transaction = TransactionPage["items"][number];
 export type KycStatus = Ok<"/kyc", "get">;

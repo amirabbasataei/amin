@@ -23,6 +23,11 @@ export const REDACTED_KEYS = [
   "iban",
   "fullName",
   "ownerName",
+  "merchant_id",
+  "merchantId",
+  "card_hash",
+  "cardHash",
+  "card_pan",
 ];
 
 export const REDACT_PATHS = [

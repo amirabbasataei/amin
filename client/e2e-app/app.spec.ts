@@ -157,6 +157,33 @@ test.describe.serial("the customer app against the live API", () => {
     await expect(page.getByText("بانک پارسیان")).toBeVisible();
   });
 
+  /** Fills the top-up form, confirms, and lands on the fake gateway's page. */
+  async function goToGateway(amount: string) {
+    await page.goto("/topup");
+    await expect(page.getByLabel("واریز به")).toBeVisible();
+    await page.getByRole("textbox", { name: "مبلغ" }).fill(amount);
+    await page.getByRole("button", { name: "ادامه" }).click();
+    await page.getByRole("button", { name: "رفتن به درگاه" }).click();
+    await expect(page).toHaveURL(/\/fake-psp\/pay\//);
+  }
+
+  test("a top-up goes through the gateway page and the server credits it", async () => {
+    await goToGateway("5000000");
+    await page.getByRole("link", { name: "پرداخت موفق" }).click();
+    await expect(page).toHaveURL(/\/topup\/return\?id=/);
+    await expect(page.getByRole("heading", { name: "حساب شما شارژ شد" })).toBeVisible();
+    await expect(page.getByText(/^KF-/)).toBeVisible();
+    await page.getByRole("link", { name: "تمام" }).click();
+    await expect(page.getByTestId("wallet-total")).toHaveText("۵٬۰۰۰٬۰۰۰");
+
+    await goToGateway("20000");
+    await page.getByRole("link", { name: "انصراف" }).click();
+    await expect(page.getByRole("heading", { name: "پرداخت لغو شد" })).toBeVisible();
+    await page.goto("/home");
+    await expect(page.getByTestId("wallet-total")).toHaveText("۵٬۰۰۰٬۰۰۰");
+    await expectNothingKept();
+  });
+
   test("locking a pocket asks for a step-up and then goes through", async () => {
     await page.goto("/pockets");
     await page.getByRole("link", { name: "سفر آزمایشی" }).click();
@@ -184,7 +211,7 @@ test.describe.serial("the customer app against the live API", () => {
 
     await page.getByRole("button", { name: "ورود با اثرانگشت یا چهره" }).click();
     await expect(page).toHaveURL(/\/home$/);
-    await expect(page.getByTestId("wallet-total")).toHaveText("۰");
+    await expect(page.getByTestId("wallet-total")).toHaveText("۵٬۰۰۰٬۰۰۰");
     await expectNothingKept();
   });
 

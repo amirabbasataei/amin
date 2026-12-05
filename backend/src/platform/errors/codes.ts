@@ -45,6 +45,9 @@ export const PROBLEM_CODES = {
   BANK_ACCOUNT_EXISTS: { status: 409, title: "This bank account is already added" },
   BANK_ACCOUNT_LIMIT: { status: 409, title: "The maximum number of bank accounts is added" },
   APPROVAL_SELF_FORBIDDEN: { status: 403, title: "A request cannot be approved by its maker" },
+  // Top-up (Phase 15)
+  AMOUNT_OUT_OF_RANGE: { status: 422, title: "The amount is outside the allowed range" },
+  PSP_UNAVAILABLE: { status: 503, title: "The payment gateway is unavailable" },
   // Disputes (Phase 13)
   DISPUTE_STATE: { status: 409, title: "The case is not in a state that allows this" },
   DISPUTE_TRANSACTION_UNKNOWN: {

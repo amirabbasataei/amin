@@ -6604,6 +6604,8 @@
               "BANK_ACCOUNT_EXISTS",
               "BANK_ACCOUNT_LIMIT",
               "APPROVAL_SELF_FORBIDDEN",
+              "AMOUNT_OUT_OF_RANGE",
+              "PSP_UNAVAILABLE",
               "DISPUTE_STATE",
               "DISPUTE_TRANSACTION_UNKNOWN",
               "DISPUTE_ASSIGNEE_INVALID",

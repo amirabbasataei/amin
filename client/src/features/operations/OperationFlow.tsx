@@ -76,9 +76,10 @@ export function OperationFlow({
   problem?: Problem | null;
   form: () => ReactNode;
   invoice: () => InvoiceSpec;
-  done: (tx: Tx) => DoneSpec;
+  /** Left out by a flow that finishes elsewhere (the payment gateway). */
+  done?: (tx: Tx) => DoneSpec;
 }) {
-  if (op.phase === "done" && op.tx) {
+  if (op.phase === "done" && op.tx && done) {
     const d = done(op.tx);
     if ("custom" in d)
       return (
