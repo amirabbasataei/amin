@@ -334,6 +334,9 @@ echo "$hdr" | grep -qi 'application/problem+json' && ok "errors are problem+json
 
 JAR="$LOG_DIR/jar.txt"; rm -f "$JAR"
 uuid() { cat /proc/sys/kernel/random/uuid; }   # random UUID v4 (the API requires one in Idempotency-Key)
+json_same() { # json_same file1 file2  -> true when both hold the same JSON value (object key order ignored)
+  node -e 'const r = (f) => JSON.parse(require("fs").readFileSync(f, "utf8")); process.exit(require("util").isDeepStrictEqual(r(process.argv[1]), r(process.argv[2])) ? 0 : 1)' "$1" "$2"
+}
 csrf_from() { sed -n 's/.*"csrfToken"[ ]*:[ ]*"\([^"]*\)".*/\1/p'; }
 tok="$(curl -s -c "$JAR" -b "$JAR" "$PUB/csrf" | csrf_from)"
 [ -n "$tok" ] && ok "GET /csrf returned a token" || bad "no CSRF token in /csrf response"
@@ -687,7 +690,9 @@ w="$(curl -s -D "$LOG_DIR/wallet.headers" -b "$J2" "$PUB/wallet")"
 echo "$w" | grep -q '"totalMinor":"0"' && echo "$w" | grep -q '"complete":true' && echo "$w" | grep -q '"holdings":\[\]' && ok "a new customer's wallet is empty and totalled by the server" || bad "wallet: $w"
 grep -qi '^cache-control:.*no-store' "$LOG_DIR/wallet.headers" && ok "the wallet is Cache-Control: no-store" || bad "the wallet response is cacheable"
 pk="$(curl -s -b "$J2" "$PUB/pockets")"
-[ "$(echo "$pk" | grep -o '"kind":"system"' | wc -l)" = 6 ] && echo "$pk" | grep -q '"code":"main"' && ok "six default pockets exist from the first sign-in" || bad "pockets: $(echo "$pk" | cut -c1-300)"
+# count pockets, not the string: a refused action's params also say "kind":"system"
+nsys="$(echo "$pk" | grep -o '"kind":"system","code":"' | wc -l)"
+[ "$nsys" = 6 ] && echo "$pk" | grep -q '"code":"main"' && ok "six default pockets exist from the first sign-in" || bad "found $nsys system pockets: $(echo "$pk" | cut -c1-300)"
 MAIN_ID="$(echo "$pk" | sed -n 's/.*"id":"\([^"]*\)","kind":"system","code":"main".*/\1/p')"
 c="$(kcall POST /pockets '{"name":"سفر","goalMinor":"5000000"}')"
 [ "$c" = 201 ] && grep -q '"kind":"goal"' "$LOG_DIR/last.json" && ok "a goal pocket is created (201)" || bad "create pocket returned $c: $(cat "$LOG_DIR/last.json")"
@@ -697,7 +702,10 @@ for i in 1 2; do
   curl -s -D "$LOG_DIR/pk$i.headers" -o "$LOG_DIR/pk$i.json" -c "$J2" -b "$J2" -X POST "$PUB/pockets" -H "Origin: $ORIGIN" -H "x-csrf-token: $KTOK" \
     -H "Idempotency-Key: $PKEY" -H 'content-type: application/json' -d '{"name":"ماشین"}' >/dev/null
 done
-grep -qi '^idempotent-replayed: true' "$LOG_DIR/pk2.headers" && ! grep -qi '^idempotent-replayed' "$LOG_DIR/pk1.headers" && cmp -s "$LOG_DIR/pk1.json" "$LOG_DIR/pk2.json" && ok "the same Idempotency-Key replays the same pocket" || bad "pocket creation was not replayed"
+# compared as JSON, not byte for byte: the stored response comes back from jsonb with its keys reordered
+grep -qi '^idempotent-replayed: true' "$LOG_DIR/pk2.headers" && ! grep -qi '^idempotent-replayed' "$LOG_DIR/pk1.headers" && json_same "$LOG_DIR/pk1.json" "$LOG_DIR/pk2.json" && ok "the same Idempotency-Key replays the same pocket" || bad "pocket creation was not replayed: first $(head -1 "$LOG_DIR/pk1.headers" | tr -d '\r') $(cut -c1-150 "$LOG_DIR/pk1.json"), second $(head -1 "$LOG_DIR/pk2.headers" | tr -d '\r') $(cut -c1-150 "$LOG_DIR/pk2.json")"
+n="$(ownersql "select count(*) from pockets where name = 'ماشین' and owner_id = (select owner_id from pockets where id = '$GOAL_ID')")"
+[ "$n" = 1 ] && ok "the replayed request created only one pocket" || bad "the replayed request left $n pockets"
 c="$(kcall PATCH "/pockets/$MAIN_ID" '{"name":"x"}')"
 [ "$c" = 403 ] && grep -q pocket_kind "$LOG_DIR/last.json" && ok "the main pocket cannot be renamed (403 ASSET_RULE)" || bad "renaming the main pocket returned $c"
 c="$(kcall PATCH "/pockets/$GOAL_ID" '{"name":"سفر شمال"}')"
