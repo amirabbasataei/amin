@@ -3,7 +3,8 @@ import { installFakeApi, json, noContent, problem } from "@/test/fake-api";
 import { createPublicApi, CSRF_PLACEHOLDER, intentHeaders } from "./client";
 import { ApiError } from "./problem";
 
-const KEY = "3f1c9d7e-8a1b-4c2d-9e3f-0a1b2c3d4e5f";
+// Obviously made up, so it reads as test data to people and to the secret scanner alike.
+const INTENT = "00000000-0000-4000-8000-000000000001";
 const make = (timeoutMs?: number) =>
   createPublicApi({ baseUrl: "http://localhost:4000", ...(timeoutMs ? { timeoutMs } : {}) });
 
@@ -12,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 const createPocket = (api: ReturnType<typeof make>) =>
   api.call(
     api.client.POST("/pockets", {
-      params: { header: intentHeaders(KEY) },
+      params: { header: intentHeaders(INTENT) },
       body: { name: "سفر" },
     }),
   );
@@ -36,7 +37,7 @@ describe("public API client", () => {
     const [first, second] = fake.of("POST /pockets");
     expect(first?.headers.get("x-csrf-token")).toBe("csrf-1");
     expect(second?.headers.get("x-csrf-token")).toBe("csrf-1");
-    expect(first?.headers.get("idempotency-key")).toBe(KEY);
+    expect(first?.headers.get("idempotency-key")).toBe(INTENT);
   });
 
   it("uses the token a sign-in returned", async () => {
