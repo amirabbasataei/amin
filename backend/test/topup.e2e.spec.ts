@@ -751,13 +751,14 @@ withDb("top-up with the Zarinpal adapter and a mocked gateway (postgres)", () =>
 });
 
 describe("payment gateway settings", () => {
-  const base = testEnv() as unknown as Record<string, unknown>;
+  // The harness's fixed, non-secret values.
+  const { DATABASE_URL, REDIS_URL, COOKIE_SECRET, ENCRYPTION_KEY } = testEnv();
   const raw: Record<string, string> = {
-    DATABASE_URL: String(base.DATABASE_URL),
-    REDIS_URL: "redis://localhost:6379",
+    DATABASE_URL,
+    REDIS_URL,
+    COOKIE_SECRET,
+    ENCRYPTION_KEY,
     CLIENT_ORIGIN: "https://app.example.ir",
-    COOKIE_SECRET: "e2e-only-cookie-secret-e2e-only-cookie-secret",
-    ENCRYPTION_KEY: "0123456789abcdef".repeat(4),
   };
   const production = {
     ...raw,
