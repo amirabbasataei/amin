@@ -577,7 +577,8 @@ withDb("staff sign-in, sessions and RBAC (postgres)", () => {
   it("writes an admin.request audit row (actor = staff) for every request that reaches a handler", async () => {
     const { id, b } = await superAdmin();
     await b.get("/admin/me");
-    await b.get("/admin/staff?secret=1234");
+    // Letters that cannot turn up by chance in a hash, an id or a timestamp (digits such as "1234" did).
+    await b.get("/admin/staff?secret=zzqx-never-recorded");
     const rows = await audit("action = 'admin.request' AND actor_id = $1", [id]);
     expect(rows.map((r) => r.target_id)).toEqual(["GET /admin/me", "GET /admin/staff"]);
     for (const r of rows) {
@@ -585,7 +586,7 @@ withDb("staff sign-in, sessions and RBAC (postgres)", () => {
       expect(r.after).toMatchObject({ outcome: "ok", role: "super_admin" });
     }
     // The query string is never recorded.
-    expect(JSON.stringify(rows)).not.toContain("1234");
+    expect(JSON.stringify(rows)).not.toContain("zzqx");
   });
 
   it("audits a handler failure with its error code", async () => {

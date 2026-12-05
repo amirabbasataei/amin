@@ -128,10 +128,11 @@ describe("log redaction", () => {
 
   it("logs the request path without its query string", () => {
     const out = capture((log) =>
-      log.info({ req: { method: "GET", url: "/otp?phone=0912&x=1", id: "r1" } }, "request"),
+      log.info({ req: { method: "GET", url: "/otp?phone=zzqx&x=1", id: "r1" } }, "request"),
     );
     expect(out).toContain('"url":"/otp"');
-    expect(out).not.toContain("0912");
+    // Letters, because the line also carries a timestamp that can contain any short run of digits.
+    expect(out).not.toContain("zzqx");
     expect(pathOnly("/a?b=c")).toBe("/a");
   });
 });
